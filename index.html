@@ -107,12 +107,12 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
 
 <script type="module">
 import { KokoroTTS } from './vendor/kokoro.web.js';
+import { speakLine, master, toWav } from './vendor/speak.js';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='voiceeditor.kokoro.v1',BKEY='voiceeditor.kokoro.backup.v1';
 const MODEL='onnx-community/Kokoro-82M-v1.0-ONNX';
-const RATE=24000;
 /* English Kokoro voices shipped in ./voices (a = American, b = British) */
 const VOICES=[['af_heart','Heart','female','American'],['af_bella','Bella','female','American'],['af_nicole','Nicole','female','American'],['af_aoede','Aoede','female','American'],['af_kore','Kore','female','American'],['af_sarah','Sarah','female','American'],['af_nova','Nova','female','American'],['af_sky','Sky','female','American'],['af_alloy','Alloy','female','American'],['af_jessica','Jessica','female','American'],['af_river','River','female','American'],
  ['am_michael','Michael','male','American'],['am_fenrir','Fenrir','male','American'],['am_puck','Puck','male','American'],['am_echo','Echo','male','American'],['am_eric','Eric','male','American'],['am_liam','Liam','male','American'],['am_onyx','Onyx','male','American'],['am_santa','Santa','male','American'],['am_adam','Adam','male','American'],
@@ -201,38 +201,23 @@ function engine(){if(tts)return Promise.resolve(tts);
 
 /* ---------- making audio ---------- */
 function sayable(t){let o=t;S.names.split('\n').forEach(r=>{const i=r.indexOf('=');if(i<1)return;const a=r.slice(0,i).trim(),b=r.slice(i+1).trim();if(a&&b)o=o.replace(new RegExp('\\b'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'),b)});return o}
-function pieces(text,p){const re=p>0?/[^,;:.!?…—]+[,;:.!?…—]*["')\]]*\s*/g:/[^.!?…]+[.!?…]*["')\]]*\s*/g;
- const out=(text.match(re)||[text]).filter(s=>/\w/.test(s)).map(s=>{const e=s.trim().replace(/["')\]]+$/,'').slice(-1);return{t:s.trim(),g:/[.!?…]/.test(e)?.25+.9*p:/[,;:—]/.test(e)?.12+.45*p:.1}});
- if(out.length)out[out.length-1].g=0;return out}
+/* The same speaking code as the video editor (vendor/speak.js), so a voice sounds here as it will in a film. */
 let job=0;
 async function make(c,text){const my=++job,t=sayable(text||'').trim();if(!t)throw new Error('empty');
  const m=await engine();if(my!==job)return null;
- const id=await voiceId(c.blend),ps=pieces(t,c.pauses),speed=clamp(c.rate/c.pitch*(1-.06*c.warmth),.5,2),parts=[];let len=0;
- for(let i=0;i<ps.length;i++){if(my!==job)return null;say('Making the voice… part '+(i+1)+' of '+ps.length);
-  const a=await m.generate(ps[i].t,{voice:id,speed});const gap=Math.round(ps[i].g*RATE*c.pitch);parts.push([a.audio,gap]);len+=a.audio.length+gap}
- const out=new Float32Array(len);let o=0;for(const [a,g] of parts){out.set(a,o);o+=a.length+g}
- return out}
-/* pitch: generated slower, then played faster (or the reverse), so speed stays as set.
-   warmth: more low end, softer highs. */
-function chain(ctx,c,buf){const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=c.pitch;
- const lo=ctx.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=220;lo.gain.value=7*c.warmth;
- const hi=ctx.createBiquadFilter();hi.type='highshelf';hi.frequency.value=3800;hi.gain.value=-7*c.warmth;
- const g=ctx.createGain();g.gain.value=1-.15*c.warmth;src.connect(lo);lo.connect(hi);hi.connect(g);g.connect(ctx.destination);return src}
+ const id=await voiceId(c.blend),used=c.blend.filter(b=>b.w>0),mix=(used.length?used:[c.blend[0]]).map(b=>[b.v,b.w||1]);say('Making the voice…');
+ const run=async(sounds,{speed})=>{if(my!==job)throw new Error('stopped');const {input_ids}=m.tokenizer(sounds,{truncation:true});return[(await m.generate_from_ids(input_ids,{voice:id,speed})).audio]};
+ try{const a=await speakLine({text:t,mix,speed:c.rate,pitch:c.pitch,pause:c.pauses,warmth:c.warmth},run);return my===job?toWav(master(a)):null}
+ catch(e){if(e.message==='stopped')return null;throw e}}
 let ctx=null,src=null;
 function stopAudio(){job++;if(src){try{src.stop()}catch(e){}src=null}$('meter')?.classList.remove('on')}
 async function play(c){stopAudio();ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
  const btn=$('xplay');btn.disabled=true;
- try{const a=await make(c,c.test);if(!a)return;const buf=ctx.createBuffer(1,a.length,RATE);buf.copyToChannel(a,0);
-  src=chain(ctx,c,buf);const me=src;src.onended=()=>{if(src===me){src=null;$('meter')?.classList.remove('on');say('')}};src.start();$('meter')?.classList.add('on');say('Playing '+c.name+' · '+blendText(c))}
+ try{const a=await make(c,c.test);if(!a)return;const my=job,buf=await ctx.decodeAudioData(a);if(my!==job)return;src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);const me=src;src.onended=()=>{if(src===me){src=null;$('meter')?.classList.remove('on');say('')}};src.start();$('meter')?.classList.add('on');say('Playing '+c.name+' · '+blendText(c))}
  catch(e){if(e.message==='empty')toast('Type some test words first');else{say('Could not make the voice: '+(e.message||e));console.error(e)}}
  finally{if($('xplay'))$('xplay').disabled=false}}
 async function wav(c){stopAudio();$('xwav').disabled=true;
- try{const a=await make(c,c.test);if(!a)return;const dur=a.length/RATE/c.pitch,off=new OfflineAudioContext(1,Math.ceil(dur*RATE)+RATE/10,RATE);
-  const buf=off.createBuffer(1,a.length,RATE);buf.copyToChannel(a,0);chain(off,c,buf).start();const r=await off.startRendering(),d=r.getChannelData(0);
-  const pk=d.reduce((m,x)=>Math.max(m,Math.abs(x)),0),norm=pk>.98?.98/pk:1,b=new DataView(new ArrayBuffer(44+d.length*2)),w=(o,s)=>[...s].forEach((ch,i)=>b.setUint8(o+i,ch.charCodeAt(0)));
-  w(0,'RIFF');b.setUint32(4,36+d.length*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,RATE,true);b.setUint32(28,RATE*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,d.length*2,true);
-  for(let i=0;i<d.length;i++)b.setInt16(44+i*2,clamp(d[i]*norm,-1,1)*32767,true);
-  download(new Blob([b],{type:'audio/wav'}),(c.name.replace(/[^\w-]+/g,'-')||'voice')+'-test.wav');say('Saved a WAV of '+c.name)}
+ try{const a=await make(c,c.test);if(!a)return;download(new Blob([a],{type:'audio/wav'}),(c.name.replace(/[^\w-]+/g,'-')||'voice')+'-test.wav');say('Saved a WAV of '+c.name)}
  catch(e){if(e.message==='empty')toast('Type some test words first');else say('Could not make the WAV: '+(e.message||e))}
  finally{if($('xwav'))$('xwav').disabled=false}}
 function download(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
