@@ -21,7 +21,7 @@ jobs:
         run: |
           $setup = Get-ChildItem dist/Voice-Editor-Setup-*.exe | Select-Object -First 1
           Start-Process $setup.FullName -ArgumentList '/S' -Wait
-          $exe = "$env:LOCALAPPDATA\Programs\voice-editor\Voice Editor.exe"
+          $exe = "$env:LOCALAPPDATA\Programs\Voice Editor\Voice Editor.exe"
           if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1; throw 'not installed' }
           if (!(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Voice Editor.lnk")) { throw 'no desktop icon' }
           "EXE=$exe" >> $env:GITHUB_ENV
