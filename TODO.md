@@ -7,6 +7,8 @@
 ## 🟡 Hold
 
 ## 🟣 Done
+### 1.1.1 · build 2026.12.24-3
+- [x] VOX-004 · Gaylan's picks: new starting voices for the Narrator and Elder Owl · Content · S
 ### 1.1.0 · build 2026.12.24-2
 - [x] VOX-003 · A voice sounds the same here as in the video editor: same pauses, warmth and loudness · Bug · M
 ### 1.0.0 · build 2026.12.24-1

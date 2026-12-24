@@ -130,8 +130,8 @@ const fix=c=>{c.blend=(Array.isArray(c.blend)&&c.blend.length?c.blend:[{v:'af_he
  c.preset=c.preset||'';c.name=String(c.name||'Character');c.test=typeof c.test==='string'?c.test:'Hello! I\'m '+c.name+', and this is how I sound.';return c};
 const mk=(name,o={})=>fix(Object.assign({id:'c'+(uid++),name},o));
 const B=(...a)=>a.map(([v,w])=>({v,w}));
-function sample(){const cs=[mk('Narrator',{blend:B(['bm_george',80],['bm_fable',20]),rate:.95,warmth:.4,pauses:.3}),mk('Arrlo',{blend:B(['af_heart',60],['am_puck',40]),rate:1.05,pitch:1.1}),
- mk('Magpie',{blend:B(['af_nicole',70],['af_sky',30]),rate:1.15,pitch:1.12}),mk('Elder Owl',{blend:B(['am_michael',70],['bm_lewis',30]),rate:.88,pitch:.9,pauses:.5,warmth:.6}),mk('Sage the Turtle',{blend:B(['am_fenrir',100]),rate:.82,pauses:.7})];
+function sample(){const cs=[mk('Narrator',{blend:B(['am_michael',70],['bm_lewis',30]),rate:.88,pitch:.9,pauses:.5,warmth:.6}),mk('Arrlo',{blend:B(['af_heart',60],['am_puck',40]),rate:1.05,pitch:1.1}),
+ mk('Magpie',{blend:B(['af_nicole',70],['af_sky',30]),rate:1.15,pitch:1.12}),mk('Elder Owl',{blend:B(['am_onyx',60],['am_santa',40]),rate:.8,pitch:.8,pauses:.3,warmth:.6}),mk('Sage the Turtle',{blend:B(['am_fenrir',100]),rate:.82,pauses:.7})];
  return {chars:cs,saved:[],names:'Arrlo = Arlo',sel:cs[1].id,changed:{}}}
 function bump(a){a.forEach(x=>{const n=+String(x.id).slice(1);if(n>=uid)uid=n+1})}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.chars)&&d.chars.length)return d}catch(e){}return sample()}
