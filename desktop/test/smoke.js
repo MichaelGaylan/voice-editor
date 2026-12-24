@@ -42,9 +42,10 @@ async function start() {
   }
   fs.writeFileSync(wav, Buffer.from(await page.evaluate(async () => { const u = new Uint8Array(await window.madeWav.arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }), 'base64'));
   const b = fs.readFileSync(wav), rate = b.readUInt32LE(24), bytes = b.readUInt32LE(28), secs = (b.length - 44) / bytes;
-  let peak = 0; for (let i = 44; i + 1 < b.length; i += 2) peak = Math.max(peak, Math.abs(b.readInt16LE(i)));
-  console.log(`voice made in ${((Date.now() - t) / 1000).toFixed(1)} s: ${secs.toFixed(2)} s long, ${rate} Hz, peak ${peak}`);
-  assert(secs > 1.5 && secs < 10, 'length'); assert(peak > 3000, 'silent');
+  const size = b.readUInt16LE(34) / 8; // bytes per sample
+  let peak = 0; for (let i = 44; i + size <= b.length; i += size) peak = Math.max(peak, Math.abs(b.readIntLE(i, size)) / 2 ** (8 * size - 1));
+  console.log(`voice made in ${((Date.now() - t) / 1000).toFixed(1)} s: ${secs.toFixed(2)} s long, ${rate} Hz, peak ${peak.toFixed(2)}`);
+  assert(secs > 1.5 && secs < 10, 'length'); assert(peak > 0.1, 'silent');
   await page.screenshot({ path: path.join(out, 'after-voice.png') });
 
   await page.fill('#xn', 'Kept After Closing'); await page.waitForTimeout(500); await app.close();
