@@ -1,0 +1,6 @@
+{
+  "config.json": "",
+  "tokenizer.json": "",
+  "tokenizer_config.json": "",
+  "onnx/model_quantized.onnx": ""
+}
