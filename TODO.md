@@ -1,0 +1,14 @@
+# Voice editor — Build list
+
+## 🔴 Needs you
+
+## 🔵 Build list
+
+## 🟡 Hold
+
+## 🟣 Done
+### 1.0.0 · build 2026.12.24-1
+- [x] VOX-001 · Character list with search, files, backup, how to say names · UI · M
+- [x] VOX-002 · Voice editor: blend up to 4 Kokoro voices, speed, pitch, pauses, warmth, test words, WAV · UI · L
+
+## ⚪ Dropped
