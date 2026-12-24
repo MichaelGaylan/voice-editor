@@ -10,6 +10,8 @@ const FONT_CSS = "@font-face{font-family:Inter;font-weight:100 900;src:url(https
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
+app.commandLine.appendSwitch('disable-component-update'); // Chromium would look online for add-ons
+
 // The two Cross-Origin page headers let the voice engine use several processor cores.
 const headers = type => ({
   'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin',
