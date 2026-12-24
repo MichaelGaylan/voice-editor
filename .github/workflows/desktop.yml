@@ -1,0 +1,38 @@
+name: Windows installer
+on:
+  push:
+    paths: ['desktop/**', 'index.html', 'vendor/**', 'voices/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: write   # to put the finished installer on a draft release
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults: { run: { working-directory: desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run dist
+      - name: Install it like a person would
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist/Voice-Editor-Setup-*.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\Voice Editor\Voice Editor.exe"
+          if (!(Test-Path $exe)) { Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Depth 1; throw 'not installed' }
+          if (!(Test-Path "$([Environment]::GetFolderPath('Desktop'))\Voice Editor.lnk")) { throw 'no desktop icon' }
+          "EXE=$exe" >> $env:GITHUB_ENV
+      - name: Open it and make a voice
+        run: node test/smoke.js "$EXE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: test-results, path: desktop/dist-test }
+      - name: Put the installer on a draft release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v=v$(node -p "require('./package.json').version")
+          gh release view "$v" >/dev/null 2>&1 || gh release create "$v" --draft --title "Voice Editor ${v#v}" --notes "Windows installer." --target "$GITHUB_SHA"
+          gh release upload "$v" dist/Voice-Editor-Setup-*.exe dist-test/*.png dist-test/voice.wav --clobber

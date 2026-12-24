@@ -112,6 +112,8 @@ import { speakLine, master, toWav } from './vendor/speak.js';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='voiceeditor.kokoro.v1',BKEY='voiceeditor.kokoro.backup.v1';
+const DESKTOP=location.protocol==='app:'; // the installed program carries the voice engine with it
+const HERE=DESKTOP?'on this computer':'in this browser';
 const MODEL='onnx-community/Kokoro-82M-v1.0-ONNX';
 /* English Kokoro voices shipped in ./voices (a = American, b = British) */
 const VOICES=[['af_heart','Heart','female','American'],['af_bella','Bella','female','American'],['af_nicole','Nicole','female','American'],['af_aoede','Aoede','female','American'],['af_kore','Kore','female','American'],['af_sarah','Sarah','female','American'],['af_nova','Nova','female','American'],['af_sky','Sky','female','American'],['af_alloy','Alloy','female','American'],['af_jessica','Jessica','female','American'],['af_river','River','female','American'],
@@ -170,7 +172,7 @@ function renderEd(){const c=cur(),n=c.blend.length;
 function renderMine(){$('mine').innerHTML=S.saved.length?S.saved.map(p=>`<div class="mv"><div>${esc(p.name)}<small>${esc(blendText(p))} · speed ${(+p.rate).toFixed(2)}</small></div><button data-p="${p.id}" data-a="use">Use</button><button data-p="${p.id}" data-a="del" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join(''):'<p class="note" style="margin:0">Shape a voice, then press "Save this voice" to reuse it on other characters.</p>';
  if(document.activeElement!==$('names'))$('names').value=S.names}
 function bkNote(){let b=null;try{b=JSON.parse(localStorage.getItem(BKEY))}catch(e){}$('rs').disabled=!b;
- $('bknote').textContent=b?'Last backup: '+new Date(b.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+b.data.chars.length+' characters':'No backup in this browser yet.'}
+ $('bknote').textContent=b?'Last backup: '+new Date(b.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+b.data.chars.length+' characters':'No backup '+HERE+' yet.'}
 function render(){renderList();renderEd();renderMine();bkNote()}
 const say=t=>{const e=$('xinfo');if(e)e.textContent=t};
 function prog(p){const w=$('pwrap');if(!w)return;w.hidden=p==null;if(p!=null)$('pbar').style.width=Math.round(p*100)+'%'}
@@ -194,7 +196,7 @@ let tts=null,loading=null;
 function engineState(cls,txt){const e=$('eng');e.className='eng '+cls;$('engtxt').textContent=txt}
 function engine(){if(tts)return Promise.resolve(tts);
  if(!loading){const files={};engineState('','Loading Kokoro voice engine…');
-  loading=KokoroTTS.from_pretrained(MODEL,{dtype:'q8',device:'wasm',progress_callback:p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];const l=Object.values(files).reduce((a,x)=>a+x[0],0),t=Object.values(files).reduce((a,x)=>a+x[1],0);prog(l/t);say('First time only: downloading the voice engine, '+(l/1048576).toFixed(0)+' of '+(t/1048576).toFixed(0)+' MB. Next time it opens instantly.')}}})
+  loading=KokoroTTS.from_pretrained(MODEL,{dtype:'q8',device:'wasm',progress_callback:p=>{if(p.status==='progress'&&p.total){files[p.file]=[p.loaded,p.total];const l=Object.values(files).reduce((a,x)=>a+x[0],0),t=Object.values(files).reduce((a,x)=>a+x[1],0);prog(l/t);say(DESKTOP?'Opening the voice engine…':'First time only: downloading the voice engine, '+(l/1048576).toFixed(0)+' of '+(t/1048576).toFixed(0)+' MB. Next time it opens instantly.')}}})
   .then(m=>{m._validate_voice=v=>v.at(0);tts=m;engineState('ok','Kokoro voice engine · ready');prog(null);return m})
   .catch(e=>{loading=null;engineState('err','Voice engine failed to load');prog(null);throw e})}
  return loading}
@@ -247,7 +249,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'xundo':if(hist.length){stopAudio();S=ready(JSON.parse(hist.pop()));typing=null;save();render()}break;
   case'xdup':change(()=>{const n=mk(c.name+' copy',pick(c));n.test=c.test;S.chars.splice(S.chars.indexOf(c)+1,0,n);S.sel=n.id;S.changed[n.id]=1});break;
   case'xdel':stopAudio();change(()=>{const i=S.chars.indexOf(c);S.chars.splice(i,1);delete S.changed[c.id];S.sel=(S.chars[i]||S.chars[i-1]).id});toast('Deleted '+c.name+'. Undo brings it back.');break;
-  case'bk':try{localStorage.setItem(BKEY,JSON.stringify({at:Date.now(),data:S}));S.changed={};save();render();toast('Backed up '+S.chars.length+' characters in this browser')}catch(e){toast('This browser blocked the backup')}break;
+  case'bk':try{localStorage.setItem(BKEY,JSON.stringify({at:Date.now(),data:S}));S.changed={};save();render();toast('Backed up '+S.chars.length+' characters '+HERE)}catch(e){toast('Could not save the backup')}break;
   case'rs':{let d=null;try{d=JSON.parse(localStorage.getItem(BKEY))}catch(e){}if(!d)return;stopAudio();change(()=>{S=ready(d.data)});toast('Restored the backup. Undo goes back.');break}
   case'tofile':download(new Blob([fileText()],{type:'application/json'}),'my-voices.json');toast('Saved my-voices.json');break;
  }});

@@ -7,6 +7,14 @@ Build character voices by blending free, open-source [Kokoro](https://huggingfac
 - `vendor/kokoro.web.js`: kokoro-js 1.2.1 (Apache-2.0), see `vendor/KOKORO-JS-LICENSE`.
 - The Kokoro model (about 90 MB) downloads once from Hugging Face on first play and is cached by the browser.
 
+## The Windows program
+`desktop/` turns this same page into an installed Windows program (Electron). It carries the voice engine and all voices, so it works with no internet.
+
+- Every push that touches the app builds the installer on GitHub (`.github/workflows/desktop.yml`), installs it, makes a voice with it, and puts it on a draft release.
+- To run it from source: `cd desktop`, `npm ci`, `npm run prepare-files`, `npm start`.
+- To bring characters over from the web version: press **Save my voices to a file** there, then **Add voices from a file** in the program.
+- The installer isn't code-signed, so Windows shows a blue "Windows protected your PC" box the first time: **More info**, then **Run anyway**.
+
 ## How blending works
 Each Kokoro voice is a table of style numbers. A blend such as Heart 60% + Puck 40% is the weighted average of those tables, so the model speaks one new voice. The first voice sets the accent (American or British).
 
