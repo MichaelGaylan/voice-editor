@@ -1,5 +1,6 @@
 // Voice projects from the person's side: open, Save, Save as, New, closing, older files. The answers to Windows' own boxes are given here.
 const { _electron } = require('playwright-core');
+const { execFileSync } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '..'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voices-')), at = n => path.join(dir, n);
 const read = f => JSON.parse(fs.readFileSync(f, 'utf8')), names = f => read(f).chars.map(c => c.name);
@@ -22,7 +23,7 @@ const said = () => app.evaluate(() => said.splice(0)), press = async k => { awai
 const title = () => page.innerText('#pname'), state = () => page.innerText('#pstate'), list = () => page.$$eval('#list b', l => l.map(b => b.textContent));
 const rename = async n => { await page.fill('#xn', n); await page.waitForTimeout(100); };
 async function close() { const gone = app.waitForEvent('close', { timeout: 15000 }); await app.evaluate(({ BrowserWindow }) => { setTimeout(() => BrowserWindow.getAllWindows()[0].close(), 50); }); await gone; }
-async function kill() { const gone = app.waitForEvent('close'); app.process().kill('SIGKILL'); await gone; } // as when the power goes
+async function kill() { const gone = app.waitForEvent('close'); if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(app.process().pid), '/T', '/F']); else app.process().kill('SIGKILL'); await gone; } // as when the power goes. On Windows the program may run under a shell, so all of it is stopped
 const doubleClick = f => app.evaluate(({ app }, a) => { app.emit('second-instance', {}, a, '/'); }, ['Voice Editor.exe', '--some-switch', f]).then(() => page.waitForTimeout(700));
 const step = t => console.log('ok:', t);
 
