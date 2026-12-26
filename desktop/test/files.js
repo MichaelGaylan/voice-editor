@@ -89,6 +89,14 @@ const step = t => console.log('ok:', t);
   fs.writeFileSync(at('bad.voices'), 'nothing'); await pick(at('bad.voices')); await click('popen'); assert.equal(await title(), 'Older'); await rename('A2'); await click('psave'); assert.equal(fs.readFileSync(at('bad.voices'), 'utf8'), 'nothing'); assert.deepEqual(names(at('Older.voices')), ['A2', 'B']);
   step('older files open, and a file that is not a voice project changes nothing');
 
+  // A recording that a cloned voice was made from goes along in the file, and Save as keeps it
+  const sound = Buffer.from('a recording'), id = require('crypto').createHash('sha256').update(sound).digest('hex'), clips = { [id]: sound.toString('base64') };
+  fs.writeFileSync(at('Clone.voices'), JSON.stringify({ ...JSON.parse(old), chars: [{ name: 'Copy', blend: [{ v: 'af_sky', w: 100 }], rate: 1, natural: true, sample: { id, name: 'copy.wav', pitch: 1.1 } }], clips }));
+  await pick(at('Clone.voices')); await click('popen'); assert.equal(await state(), 'Saved'); await rename('Copied'); await pick(at('Clone 2.voices')); await click('psaveas');
+  assert.deepEqual([read(at('Clone 2.voices')).clips, read(at('Clone 2.voices')).chars[0].sample], [clips, { id, name: 'copy.wav', pitch: 1.1 }]);
+  await pick(at('Older.voices')); await click('popen'); await rename('A3'); await click('psave'); assert(!('clips' in read(at('Older.voices')))); await rename('A2'); await click('psave');
+  step('a cloned voice keeps its recording in the file');
+
   // The file is gone at the next start
   await close(); fs.rmSync(at('Older.voices')); await start(); assert.deepEqual(await list(), ['A2', 'B']); assert.equal(await state(), 'Not in a file yet');
   await answer(CANCEL); await click('pnew'); assert.deepEqual(await list(), ['A2', 'B']);

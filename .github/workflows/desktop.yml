@@ -1,7 +1,7 @@
 name: Windows installer
 on:
   push:
-    paths: ['desktop/**', 'index.html', 'vendor/**', 'voices/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'index.html', 'clone.js', 'vendor/**', 'voices/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: write   # to put the finished installer on a draft release
@@ -45,6 +45,8 @@ jobs:
         run: node test/installed.js "$EXE" ${{ steps.before.outputs.mode }}
       - name: Get the natural voices and use them
         run: node test/natural.js "$EXE"
+      - name: Clone a voice from a recording
+        run: node test/clone.js "$EXE"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-results, path: desktop/dist-test }

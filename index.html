@@ -73,6 +73,10 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
 .pickv button{display:grid;gap:2px;justify-content:start;text-align:left;padding:10px 14px}
 .pickv small{color:var(--mute);font-size:13px}
 .pickv [aria-pressed=true]{border-color:var(--sage);background:#2c3a32}
+.drop{display:grid;gap:4px;justify-items:center;text-align:center;border:2px dashed #4a5a51;border-radius:12px;padding:14px;cursor:pointer;background:var(--panel2);margin-bottom:8px}
+.drop small{color:var(--mute);font-size:13px}
+.drop:hover,.drop.over,.drop:focus-within{border-color:var(--sage)}
+.drop.over{background:#2c3a32}
 .sep{border:0;border-top:1px solid var(--line);margin:0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.show{opacity:1}
@@ -105,6 +109,11 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
     </div>
     <p class="note" id="bknote"></p>
 
+    <h2 style="margin-top:22px">Clone a voice</h2>
+    <div id="cwrap"><label class="drop" for="cfile" id="cdrop"><b>Drop a voice sample here</b><small>or click to choose. WAV, MP3, M4A or a video. Several short clips of one voice work too.</small><input type="file" id="cfile" accept="audio/*,video/*" multiple style="position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0"></label>
+    <div class="prog" id="cprog" hidden><div id="cbar"></div></div></div>
+    <p class="note" id="cinfo" role="status"></p>
+
     <h2 style="margin-top:22px">How to say names</h2>
     <textarea id="names" rows="4" placeholder="Arrlo = Arlo" aria-label="How to say names"></textarea>
     <p class="note">One per line: how it's written = how it sounds.</p>
@@ -120,6 +129,7 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
 <script type="module">
 import { KokoroTTS } from './vendor/kokoro.web.js';
 import { speakLine, master, toWav } from './vendor/speak.js';
+import { RATE, SHORTEST, best, pack, unpack, toText, toBytes, match } from './clone.js';
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -133,7 +143,7 @@ const VOICES=[['af_heart','Heart','female','American'],['af_bella','Bella','fema
  ['am_michael','Michael','male','American'],['am_fenrir','Fenrir','male','American'],['am_puck','Puck','male','American'],['am_echo','Echo','male','American'],['am_eric','Eric','male','American'],['am_liam','Liam','male','American'],['am_onyx','Onyx','male','American'],['am_santa','Santa','male','American'],['am_adam','Adam','male','American'],
  ['bf_emma','Emma','female','British'],['bf_isabella','Isabella','female','British'],['bf_alice','Alice','female','British'],['bf_lily','Lily','female','British'],['bm_george','George','male','British'],['bm_fable','Fable','male','British'],['bm_lewis','Lewis','male','British'],['bm_daniel','Daniel','male','British']];
 const VNAME=Object.fromEntries(VOICES.map(v=>[v[0],`${v[1]} (${v[2]}, ${v[3]})`]));
-const FIELDS=['blend','rate','pitch','pauses','warmth','natural','feeling','take'];
+const FIELDS=['blend','rate','pitch','pauses','warmth','natural','feeling','take','sample'];
 const SL=[['rate','Speed',.5,1.6,'Slower','Faster'],['pitch','Pitch',.6,1.5,'Lower','Higher'],['pauses','Pauses',0,1,'Normal','Longer'],['warmth','Warmth',0,1,'Normal','Warmer']];
 const FEEL=['feeling','Feeling',.25,1,'Calmer','Stronger'];
 let S,hist=[],uid=1,typing=null;
@@ -144,6 +154,7 @@ const fix=c=>{c.blend=(Array.isArray(c.blend)&&c.blend.length?c.blend:[{v:'af_he
  if(c.blend.reduce((a,b)=>a+b.w,0)!==100)even(c);
  c.rate=clamp(+c.rate||1,.5,1.6);c.pitch=clamp(+c.pitch||1,.6,1.5);c.pauses=clamp(+c.pauses||0,0,1);c.warmth=clamp(+c.warmth||0,0,1);
  c.natural=c.natural===true;c.feeling=clamp(+c.feeling||.5,.25,1);c.take=clamp(Math.round(+c.take||0),0,9999);
+ c.sample=/^[0-9a-f]{64}$/.test(c.sample?.id)?{id:c.sample.id,name:String(c.sample.name||'recording'),pitch:clamp(+c.sample.pitch||0,0,1.5)}:null; /* a cloned voice: which recording, and the pitch at which its blend sounds like it (0: no blend found yet) */
  c.preset=c.preset||'';c.name=String(c.name||'Character');c.test=typeof c.test==='string'?c.test:'Hello! I\'m '+c.name+', and this is how I sound.';return c};
 const mk=(name,o={})=>fix(Object.assign({id:'c'+(uid++),name},o));
 const B=(...a)=>a.map(([v,w])=>({v,w}));
@@ -162,14 +173,14 @@ const cur=()=>S.chars.find(c=>c.id===S.sel)||S.chars[0];
 const pick=o=>JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.map(k=>[k,o[k]]))));
 const short=v=>(VOICES.find(x=>x[0]===v)||[,v])[1];
 /* In a file, only a character with the natural voice says so, so older files stay as they were. */
-const filed=o=>{const f=pick(o);if(!f.natural)['natural','feeling','take'].forEach(k=>delete f[k]);return f};
+const filed=o=>{const f=pick(o);if(!f.natural)['natural','feeling','take'].forEach(k=>delete f[k]);if(!f.sample)delete f.sample;return f};
 const blendText=o=>o.blend.map(b=>short(b.v)+(o.blend.length>1?' '+b.w+'%':'')).join(' + ');
 function even(c){const n=c.blend.length;c.blend.forEach((x,i)=>x.w=Math.floor(100/n)+(i<100%n?1:0))}
 
 /* ---------- render ---------- */
 function renderList(){const q=$('q').value.trim().toLowerCase(),cs=S.chars.filter(c=>c.name.toLowerCase().includes(q));
  $('count').textContent=S.chars.length+(S.chars.length===1?' voice':' voices')+(q?' · '+cs.length+' shown':'');
- $('list').innerHTML=cs.map(c=>`<button class="ch" data-c="${c.id}" aria-current="${c.id===S.sel}"><b>${esc(c.name)}</b><small>${c.natural?'Natural · ':''}${esc(blendText(c))}${S.changed[c.id]?' · changed':''}</small></button>`).join('')||'<p class="note" style="padding:10px 8px">No character matches.</p>'}
+ $('list').innerHTML=cs.map(c=>`<button class="ch" data-c="${c.id}" aria-current="${c.id===S.sel}"><b>${esc(c.name)}</b><small>${c.sample?'Cloned · ':''}${c.natural?'Natural · ':''}${esc(blendText(c))}${S.changed[c.id]?' · changed':''}</small></button>`).join('')||'<p class="note" style="padding:10px 8px">No character matches.</p>'}
 const opts=sel=>['American','British'].map(acc=>`<optgroup label="${acc}">${VOICES.filter(v=>v[3]===acc).map(v=>`<option value="${v[0]}"${v[0]===sel?' selected':''}>${esc(VNAME[v[0]])}</option>`).join('')}</optgroup>`).join('');
 function renderEd(){const c=cur(),n=c.blend.length;
  $('ed').innerHTML=`<div class="f"><label for="xn">Name</label><input type="text" id="xn" value="${esc(c.name)}"></div>
@@ -179,10 +190,12 @@ function renderEd(){const c=cur(),n=c.blend.length;
  ${natural||c.natural?`<div class="f"><span class="lab" id="hl">How it speaks</span>
   <div class="pickv" role="group" aria-labelledby="hl"><button id="hq" aria-pressed="${!c.natural}"><b>Quick</b><small>Kokoro. Ready in a moment.</small></button><button id="hn" aria-pressed="${c.natural}"><b>Natural</b><small>Chatterbox. More real, but slower.</small></button></div>
   <div id="nbox"></div></div>`:''}
+ ${c.sample?`<div class="f"><span class="lab">Cloned from</span><div class="mv"><div>${esc(c.sample.name)}<small>Natural copies this recording. Quick uses the blend below${c.sample.pitch?', the nearest one found':''}.</small></div></div>
+  <div class="btns"><button id="khear">Hear the recording</button>${natural&&!c.sample.pitch?'<button id="kmatch">Find the nearest blend</button>':''}<button id="kdrop" title="Undo brings it back">Remove the recording</button></div></div>`:''}
  <div class="f"><span class="lab">Voice blend</span>
   ${c.blend.map((b,k)=>`<div class="bl"><select id="bv${k}" aria-label="Voice ${k+1}">${opts(b.v)}</select><input type="range" id="bw${k}" min="0" max="100" step="1" value="${b.w}" aria-label="Voice ${k+1} amount"${n<2?' disabled':''}><span class="pct" id="bp${k}">${b.w}%</span></div>`).join('')}
   <div class="btns"><button id="xadd"${n>=4?' disabled':''}>Add a voice</button><button id="xrm"${n<2?' disabled':''}>Remove last voice</button></div>
-  <p class="note">The first voice sets the accent.${c.natural?' The natural voice copies the sound of this blend.':''}</p></div>
+  <p class="note">The first voice sets the accent.${c.natural?c.sample?' It is for Quick only: Natural copies the recording.':' The natural voice copies the sound of this blend.':''}</p></div>
  ${[...(c.natural?[FEEL]:[]),...SL].map(([k,l,a,b,lo,hi])=>`<div class="sl"><label class="lab" for="s-${k}">${l}</label><input type="range" id="s-${k}" min="${a}" max="${b}" step=".01" value="${c[k]}"><span class="pct" id="v-${k}">${c[k].toFixed(2)}</span><span class="hint"><span>${lo}</span><span>${hi}</span></span></div>`).join('')}
  <div class="f"><label for="xt">Test words</label><textarea id="xt" rows="3">${esc(c.test)}</textarea>
   <div class="btns"><button class="go" id="xplay">Play test</button><button id="xstop">Stop</button>${c.natural&&natural?`<button id="xtake" title="Says the same words another way">Another take</button>`:''}<button id="xwav">Download WAV</button><span class="meter" id="meter" aria-hidden="true">${'<i></i>'.repeat(9)}</span></div>
@@ -235,9 +248,10 @@ function natBox(){const e=$('nbox');if(!e)return;const c=cur();
  if(!$('nbar'))e.innerHTML='<p class="note" id="ntxt" style="margin-bottom:8px"></p><div class="prog" style="margin-bottom:8px"><div id="nbar"></div></div><button id="nstop">Stop the download</button>';
  $('ntxt').textContent=nat.got>=nat.bytes?'Checking the files…':`Downloading ${gb(nat.got)} of ${gb(nat.bytes)}. You can keep working.`;$('nbar').style.width=nat.got/nat.bytes*100+'%'}
 async function getNatural(){nat.getting=true;nat.wrong='';natBox();
- try{const r=await natural.get();nat.here=r.here;nat.wrong=r.wrong||'';if(r.here)toast('Natural voices are ready')}catch(e){nat.wrong=e.message}
+ try{const r=await natural.get();nat.here=r.here;nat.wrong=r.wrong||'';if(r.here){toast('Natural voices are ready');cloneBox();const c=cur();if(c.sample&&!c.sample.pitch)findBlend(c)}}catch(e){nat.wrong=e.message}
  nat.getting=false;natBox()}
-if(natural){natural.state().then(s=>{Object.assign(nat,s);natBox()});
+const natKnown=natural?.state().then(s=>{Object.assign(nat,s);natBox();cloneBox()});
+if(natural){
  natural.onNews(o=>{if('got' in o){nat.got=o.got;if(nat.getting)natBox()}else if(making){prog(o.part);say('Making the natural voice… '+Math.round(o.part*100)+'%')}})}
 let making=false;
 /* Faster or slower at the same pitch: short overlapping pieces, each moved to where it fits the one before best. */
@@ -251,7 +265,7 @@ function stretch(a,speed){if(Math.abs(speed-1)<.02)return a;
 function lines(t){const out=[];let now='';
  for(const s of t.replace(/\s+/g,' ').match(/[^.!?…]+(?:[.!?…]+["'”’)]*|$)|[.!?…]+/g)||[t])for(const w of s.length>250?s.match(/.{1,250}(?:\s|$)|\S{250}/g)||[s]:[s]){if(now&&(now+w).length>250){out.push(now.trim());now=''}now+=w}
  if(now.trim())out.push(now.trim());return out.filter(x=>/[\p{L}\p{N}]/u.test(x))}
-async function sampleOf(c,mix,run){const key=JSON.stringify([mix,c.pitch]);
+async function sampleOf(c,mix,run){if(c.sample)return recordingOf(c);const key=JSON.stringify([mix,c.pitch]);
  if(!SAMPLES.has(key)){const a=await speakLine({text:HEARD,mix,speed:1,pitch:c.pitch},run);SAMPLES.set(key,a.slice(0,240000));if(SAMPLES.size>12)SAMPLES.delete(SAMPLES.keys().next().value)}
  return{key,sample:SAMPLES.get(key)}}
 async function speakNatural(c,t,mix,run,my){const parts=lines(t),heard=await sampleOf(c,mix,run),out=[];if(!parts.length)throw new Error('There are no words to say.');
@@ -262,6 +276,60 @@ async function speakNatural(c,t,mix,run,my){const parts=lines(t),heard=await sam
  finally{if(my===job){making=false;prog(null)}}
  /* The pauses, warmth and loudness of the quick voice, over the finished sound */
  return speakLine({text:'a',mix,speed:1,pitch:1,pause:c.pauses,warmth:c.warmth},async()=>out)}
+
+/* ---------- a voice cloned from a recording ---------- */
+/* The recording is kept beside the characters, under the SHA-256 of its sound, and goes along in every file that uses it. */
+const CLIPS=new Map(),IDLE_CLONE='One person talking, without music, 5 to 10 seconds or more. Only clone voices you may use.';
+const shelf=(()=>{let db;const open=()=>db||=new Promise((ok,no)=>{const q=indexedDB.open('voiceeditor.clips',1);q.onupgradeneeded=()=>q.result.createObjectStore('clips');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+ return async(way,f)=>{const t=(await open()).transaction('clips',way),q=f(t.objectStore('clips'));return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})}})();
+const nameOfSound=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function keepClip(b){const id=await nameOfSound(b);CLIPS.set(id,b);try{await shelf('readwrite',s=>s.put(b,id))}catch(e){console.error(e)}return id}
+async function clip(id){if(!CLIPS.has(id)){const b=await shelf('readonly',s=>s.get(id)).catch(()=>null);if(b)CLIPS.set(id,b)}return CLIPS.get(id)}
+async function withClips(text){const d=JSON.parse(text),ids=new Set([...d.chars,...d.saved].map(x=>x.sample?.id).filter(Boolean));if(!ids.size)return text;
+ d.clips={};for(const id of ids){const b=await clip(id);if(b)d.clips[id]=toText(b)}return JSON.stringify(d,null,1)}
+async function takeClips(text){let c;try{c=JSON.parse(text)?.clips}catch(e){}if(c&&typeof c==='object')for(const t of Object.values(c))try{await keepClip(toBytes(t))}catch(e){console.error(e)}}
+/* Recordings that no character, backup or project on this computer uses any more. Only at the start, when Undo is empty */
+async function tidyClips(){try{let all='';for(let i=0;i<localStorage.length;i++)all+=localStorage.getItem(localStorage.key(i));for(const id of await shelf('readonly',s=>s.getAllKeys()))if(!all.includes(id))await shelf('readwrite',s=>s.delete(id))}catch(e){console.error(e)}}
+async function recordingOf(c){const b=await clip(c.sample.id);if(!b)throw new Error('the recording is missing. Drop it in again.');
+ const up=c.pitch/(c.sample.pitch||1),key=c.sample.id+'@'+up.toFixed(3);let a=unpack(b);
+ if(Math.abs(up-1)>.004){const o=new OfflineAudioContext(1,Math.ceil(a.length/up),RATE),n=o.createBufferSource(),f=o.createBuffer(1,a.length,RATE);f.copyToChannel(a,0);n.buffer=f;n.playbackRate.value=up;n.connect(o.destination);n.start();a=(await o.startRendering()).getChannelData(0)}
+ return{key,sample:a.slice(0,240000)}}
+let cloning=false;
+function cloneSay(t,part,bad){$('cinfo').textContent=t||(natural?IDLE_CLONE:'Cloning works in the Voice Editor program for Windows.');$('cinfo').style.color=bad?'var(--warn)':'';$('cprog').hidden=part==null;if(part!=null)$('cbar').style.width=Math.round(part*100)+'%'}
+function cloneBox(){$('cwrap').hidden=!natural;if(!cloning)cloneSay('')}
+async function listenTo(file){if(file.size>5e8)throw new Error(file.name+' is too big. Cut out a piece of up to a few minutes.');
+ let b;try{b=await new OfflineAudioContext(1,1,RATE).decodeAudioData(await file.arrayBuffer())}catch(e){throw new Error('There is no sound to read in '+file.name+'. Try a WAV or MP3.')}
+ const a=new Float32Array(b.length);let top=1e-9;for(let k=0;k<b.numberOfChannels;k++){const d=b.getChannelData(k);for(let i=0;i<a.length;i++)a[i]+=d[i]}for(const x of a)top=Math.max(top,Math.abs(x));for(let i=0;i<a.length;i++)a[i]*=.8/top;return a}
+async function cloneFrom(files){files=[...files];if(!files.length)return;if(cloning){toast('Still busy with the voice before');return}cloning=true;let c=null;
+ try{cloneSay('Listening to '+(files.length>1?files.length+' recordings':files[0].name)+'…',0);
+  const all=[];for(const f of files)all.push(await listenTo(f),new Float32Array(RATE*.3));
+  const sound=new Float32Array(all.reduce((n,a)=>n+a.length,0));let at=0;for(const a of all){sound.set(a,at);at+=a.length}
+  const b=best(sound);if(b.speech<SHORTEST)throw new Error('That has only '+b.speech.toFixed(1)+' seconds of talking. It needs at least '+SHORTEST+', and 10 is best.');
+  const id=await keepClip(pack(b.sound)),plain=files[0].name.replace(/\.[^.]*$/,'').replace(/[_\-\s]+/g,' ').trim()||'Cloned voice',nm=plain[0].toUpperCase()+plain.slice(1),taken=n=>S.chars.some(x=>x.name.toLowerCase()===n.toLowerCase());
+  let name=nm;for(let i=1;taken(name);i++)name=nm+(i>1?' clone '+i:' clone');
+  stopAudio();$('q').value='';change(()=>{c=mk(name,{natural:true,sample:{id,name:files[0].name+(files.length>1?' and '+(files.length-1)+' more':'')}});S.chars.push(c);S.sel=c.id;S.changed[c.id]=1});
+  toast('Made '+name+' from the recording');
+ }catch(e){cloneSay(e.message||'That did not work',null,true);console.error(e)}
+ cloning=false;if(!c)return;await natKnown;
+ if(nat.here)await findBlend(c);else cloneSay(c.name+' is ready. To hear it, get the natural voices with the button on the right.')}
+/* The blend of Kokoro voices that sounds most like the recording, for Quick and for films made in the video editor */
+const TRY="It's so good to see you. Shall we go and find out what's waiting at the end of the path?"; /* the words of voices/known.json */
+const askWorker=async o=>{const r=await natural.say(o);if(!r.sound)throw new Error(r.wrong||'stopped');return r.sound},hearVoice=who=>askWorker({who});
+async function findBlend(c){if(cloning){toast('Still busy with the voice before');return}cloning=true;
+ const who=c.id,id=c.sample.id,was=JSON.stringify([c.blend,c.pitch]),text='Finding the voice blend nearest to '+c.name+'. This takes about a minute. You can already play the natural voice.';
+ try{cloneSay(text,0);const bytes=await clip(id);if(!bytes)throw new Error('The recording is missing. Drop it in again.');
+  const known=await realFetch(new URL('voices/known.json',location.href)).then(r=>r.json()),want=await hearVoice(unpack(bytes)),m=await engine();
+  const found=await match(known,want,async(blend,pitch)=>{const v=await voiceId(blend),table=MIX.has(v)?new Float32Array(MIX.get(v)):await voiceData(v);MIX.delete(v);
+   const a=await speakLine({text:TRY,mix:blend.map(b=>[b.v,b.w]),speed:1,pitch},async(sounds,{speed})=>{const ids=Array.from(m.tokenizer(sounds,{truncation:true}).input_ids.data,Number),at=Math.min(ids.length-2,509)*256;return[await askWorker({sing:{ids,style:table.slice(at,at+256),speed}})]});
+   return hearVoice(a.slice(0,240000))},p=>cloneSay(text,p));
+  const now=S.chars.find(x=>x.id===who&&x.sample?.id===id);if(!now){cloning=false;cloneSay('');return}
+  if(JSON.stringify([now.blend,now.pitch])!==was){cloning=false;cloneSay('A blend was found for '+now.name+', but you changed the blend yourself, so yours stays.');return}
+  change(()=>{now.blend=found.blend;now.pitch=found.pitch;now.sample.pitch=found.pitch;fix(now);S.changed[now.id]=1});
+  cloneSay(now.name+' is ready. The Quick blend is '+(found.near>.84?'very close to':found.near>.72?'close to':'only roughly like')+' the recording: '+blendText(now)+'.')}
+ catch(e){cloneSay('No blend was found: '+(e.message||e)+' The natural voice still works.',null,true);console.error(e)}
+ cloning=false}
+async function hearRecording(c){stopAudio();const my=job,b=await clip(c.sample.id);if(!b){say('The recording is missing. Drop it in again.');return}if(my!==job)return;
+ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();const a=unpack(b),f=ctx.createBuffer(1,a.length,RATE);f.copyToChannel(a,0);src=ctx.createBufferSource();src.buffer=f;src.connect(ctx.destination);const me=src;src.onended=()=>{if(src===me){src=null;$('meter')?.classList.remove('on');say('')}};src.start();$('meter')?.classList.add('on');say('Playing the recording')}
 
 /* ---------- making audio ---------- */
 function sayable(t){let o=t;S.names.split('\n').forEach(r=>{const i=r.indexOf('=');if(i<1)return;const a=r.slice(0,i).trim(),b=r.slice(i+1).trim();if(a&&b)o=o.replace(new RegExp('\\b'+a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','gi'),b)});return o}
@@ -321,7 +389,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'popen':openProject();break;
   case'psave':saveProject();break;
   case'psaveas':saveProject(true);break;
-  case'tofile':download(new Blob([fileText()],{type:'application/json'}),'my-voices.json');toast('Saved my-voices.json');break;
+  case'tofile':withClips(fileText()).then(t=>{download(new Blob([t],{type:'application/json'}),'my-voices.json');toast('Saved my-voices.json')});break;
+  case'khear':hearRecording(c);break;
+  case'kmatch':if(nat.here)findBlend(c);else toast('Get the natural voices first: they are what listens to the recording');break;
+  case'kdrop':stopAudio();change(()=>{c.sample=null;edited(c)});break;
  }});
 document.addEventListener('input',e=>{const id=e.target.id,c=cur(),once=k=>{if(typing!==k){snap();typing=k;$('xundo')&&($('xundo').disabled=false)}};
  if(id.startsWith('s-')){once(id);const k=id.slice(2);c[k]=+e.target.value;$('v-'+k).textContent=c[k].toFixed(2);edited(c);save()}
@@ -335,7 +406,13 @@ document.addEventListener('change',e=>{const id=e.target.id,c=cur();
  if(id==='xp'){const p=S.saved.find(x=>x.id===e.target.value);change(()=>{if(p){Object.assign(c,pick(p));c.preset=p.id;S.changed[c.id]=1}else c.preset=''})}
  if(id==='xn'&&!c.name.trim()){c.name='Character';save();render()}
  if(/^s-|^bw/.test(id)){typing=null;renderList()}
- if(id==='file'&&e.target.files[0]){e.target.files[0].text().then(fromFile,()=>toast('Could not read that file'));e.target.value=''}});
+ if(id==='cfile'){cloneFrom(e.target.files);e.target.value=''}
+ if(id==='file'&&e.target.files[0]){e.target.files[0].text().then(async t=>{await takeClips(t);fromFile(t)}).catch(()=>toast('Could not read that file'));e.target.value=''}});
+/* A recording can be dropped anywhere in the window */
+const dragged=e=>e.dataTransfer?.types.includes('Files');
+document.addEventListener('dragover',e=>{if(!dragged(e))return;e.preventDefault();$('cdrop').classList.add('over')});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('cdrop').classList.remove('over')});
+document.addEventListener('drop',e=>{if(!dragged(e))return;e.preventDefault();$('cdrop').classList.remove('over');if(natural)cloneFrom(e.dataTransfer.files);else toast('Cloning works in the Voice Editor program for Windows')});
 document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
  if(desk&&e.ctrlKey&&!e.altKey&&'son'.includes(k)&&k){e.preventDefault();if(!e.repeat)k==='s'?saveProject(e.shiftKey):k==='o'?openProject():newProject();return}
  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/TEXTAREA|INPUT/.test(e.target.tagName)){e.preventDefault();$('xundo')?.click()}});
@@ -370,12 +447,12 @@ function readProject(t){let d;try{d=JSON.parse(t)}catch(e){throw new Error('That
 function show(s,name,known=true){stopAudio();S=s;hist=[];typing=null;$('q').value='';proj={name,base:null};if(known)proj.base=projText();save();render()}
 /* One thing at a time, and never two questions on top of each other. */
 async function one(f){if(busy)return;busy=true;try{return await f()}catch(e){console.error(e);toast(e.message||'That did not work')}finally{busy=false}}
-async function writeProject(as){const text=projText(true),base=projText(),had=bkey(),r=await desk.save({text,as,name:proj.name||proj.like});if(!r)return false;
+async function writeProject(as){const plain=projText(true),base=projText(),had=bkey(),text=await withClips(plain),r=await desk.save({text,as,name:proj.name||proj.like});if(!r)return false;
  proj={name:r.name,base};try{const b=localStorage.getItem(had);if(b&&!localStorage.getItem(bkey()))localStorage.setItem(bkey(),b)}catch(e){}
  projState();bkNote();toast('Saved '+r.name);return true}
 /* Before another project takes this one's place */
 async function mayLeave(){if(!unsaved())return true;const a=await desk.askSave();return a===0?writeProject():a===1}
-async function take(f){if(!f)return;const s=readProject(f.text);show(s,f.project?f.name:null,f.project);await desk.took();
+async function take(f){if(!f)return;const s=readProject(f.text);await takeClips(f.text);show(s,f.project?f.name:null,f.project);await desk.took();
  if(!f.project){proj.like=f.name;projState()}toast(f.project?'Opened '+f.name:'Opened the older file '+f.name+'. Save puts it in a voice project.')}
 const saveProject=as=>one(()=>writeProject(as));
 const openProject=()=>one(async()=>{if(await mayLeave())await take(await desk.pick())});
@@ -383,7 +460,7 @@ const newProject=()=>one(async()=>{if(!await mayLeave())return;await desk.fresh(
 /* A file that was double-clicked */
 const openWaiting=async()=>{while(busy)await new Promise(r=>setTimeout(r,200));return one(async()=>{if(await desk.waiting()){if(await mayLeave())await take(await desk.next());else await desk.skip()}})};
 async function startProjects(){const st=await desk.start();let was=null;try{was=JSON.parse(localStorage.getItem(PKEY))}catch(e){}
- if(st.file){let s=null;try{s=readProject(st.file.text)}catch(e){toast(e.message)}
+ if(st.file){let s=null;try{s=readProject(st.file.text);await takeClips(st.file.text)}catch(e){toast(e.message)}
   proj={name:st.file.name,base:was?.base??null};
   const again=!st.dropped&&was?.name===st.file.name&&unsaved(); /* changes that were still open when the program stopped */
   if(s&&!again)show(s,st.file.name);await desk.took(again||!s);if(again)toast('Your unsaved changes to '+st.file.name+' are back')}
@@ -394,7 +471,8 @@ async function startProjects(){const st=await desk.start();let was=null;try{was=
 function sampleText(){const now=S;S=ready(sample());const t=projText();S=now;return t}
 
 S=ready(load());
-if(desk)one(startProjects).then(openWaiting);else render();
+cloneBox();
+if(desk)one(async()=>{await startProjects();tidyClips()}).then(openWaiting);else render();
 </script>
 </body>
 </html>

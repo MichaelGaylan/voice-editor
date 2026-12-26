@@ -7,6 +7,8 @@
 ## 🟡 Hold
 
 ## 🟣 Done
+### 1.5.0 · build 2026.12.26-3
+- [x] VOX-007 · Clone a voice: drop a recording, the natural voice copies it and the nearest voice blend is found for the quick voice · UI · L · added 2026-12-26
 ### 1.4.0 · build 2026.12.26-2
 - [x] VOX-006 · Natural voices: each character can speak with Chatterbox instead of Kokoro, free, on the computer itself after one 1.5 GB download · Infra · L · added 2026-12-26
 ### 1.3.0 · build 2026.12.26-1

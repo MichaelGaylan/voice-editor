@@ -79,6 +79,8 @@ function natural(getWin, home) {
     state: () => ({ here: here(), getting: !!getting, bytes: ALL }),
     get: () => getting ||= get().finally(() => { getting = null; }),
     cancel() { halt?.abort(); },
+    // {text, key, sample, …}: the voice of the sample says the text. {who: sample}: what the ear makes of that voice.
+    // {sing: {ids, style, speed}}: Kokoro says it.
     say(line) {
       if (!here()) return { wrong: 'The natural voice is not on this computer yet.' };
       clearTimeout(idle);

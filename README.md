@@ -28,6 +28,16 @@ Each character speaks **Quick** (Kokoro, ready in a moment) or **Natural** ([Cha
 - **Talewright doesn't know the natural voice yet.** From `my-voices.json` it makes the quick voice. For a natural line in a film, use **Download WAV**.
 - For developers: `desktop/natural/` has the engine, `files.json` pins every downloaded file by its SHA-256, and `split.py` says why the decoder is cut into parts. The files are the [ONNX version](https://huggingface.co/onnx-community/chatterbox-ONNX) of Chatterbox (MIT, see `CHATTERBOX-LICENSE`), kept in `%LOCALAPPDATA%\Voice Editor\natural-voice`. This version doesn't add Chatterbox's inaudible "made by AI" watermark. `npm run test-natural` tests all of it.
 
+### Clone a voice
+Drop a recording on **Clone a voice** (or anywhere in the window) and it becomes a new character. In the Windows program only, and it needs the natural voices.
+
+- One person talking, without music: 5 to 10 seconds or more, 2 at least. WAV, MP3, M4A and videos work, and so do several short clips of one voice dropped together. The program keeps the best 10 seconds.
+- **Natural** copies the recording itself. Its Pitch slider starts where the recording is.
+- **Quick** gets the nearest blend of up to 4 Kokoro voices, found by trying about 20 of them (about a minute). It says how near that came. A blend can come very close to a voice that was made with Kokoro; a real person's voice will probably be further off.
+- The recording is kept in the .voices file and in `my-voices.json`, so the voice also works on another computer. **Talewright** gets the blend from that file, not the copied voice.
+- Only clone voices you may use: your own, or with the person's permission.
+- For developers: `clone.js` picks the 10 seconds and looks for the blend. It compares voices with the part of Chatterbox that listens (192 numbers per voice), starting from `voices/known.json`, made by `desktop/natural/known.mjs`. `npm run test-clone` tests all of it.
+
 ### Voice projects
 Each piece of work is one **.voices** file with all of its characters, their voices, My voices and How to say names.
 
@@ -37,7 +47,7 @@ Each piece of work is one **.voices** file with all of its characters, their voi
 - Characters from version 1.2.0 and before are still there after the update. Press **Save** once to put them in a file. An older `my-voices.json` opens with **Open**; the first Save makes a .voices file and leaves the old one alone.
 - If the computer stops before you saved, the changes are back at the next start.
 - **Save my voices to a file** still makes the `my-voices.json` that the video editor takes.
-- For developers: a .voices file is the same JSON as `my-voices.json`, plus `use` (the saved voice a character uses), `natural`, `feeling` and `take` (only for characters with the natural voice) and `open` (who was on screen). `desktop/files.js` reads and writes the files; the page never sees where they are. `npm run test-files` tests all of this.
+- For developers: a .voices file is the same JSON as `my-voices.json`, plus `use` (the saved voice a character uses), `natural`, `feeling` and `take` (only for characters with the natural voice), `sample` and `clips` (cloned voices and their recordings) and `open` (who was on screen). `desktop/files.js` reads and writes the files; the page never sees where they are. `npm run test-files` tests all of this.
 
 ## How blending works
 Each Kokoro voice is a table of style numbers. A blend such as Heart 60% + Puck 40% is the weighted average of those tables, so the model speaks one new voice. The first voice sets the accent (American or British).
