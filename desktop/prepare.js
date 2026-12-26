@@ -10,7 +10,7 @@ const MODEL_FILES = require('./model-files.json');
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 async function main() {
   fs.rmSync(site, { recursive: true, force: true });
-  for (const f of ['index.html', 'vendor', 'voices']) fs.cpSync(path.join(root, f), path.join(site, f), { recursive: true });
+  for (const f of ['index.html', 'clone.js', 'vendor', 'voices']) fs.cpSync(path.join(root, f), path.join(site, f), { recursive: true });
 
   const mods = path.join(here, 'node_modules');
   fs.mkdirSync(engine, { recursive: true });

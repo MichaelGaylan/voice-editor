@@ -1,7 +1,7 @@
 {
   "name": "voice-editor",
   "productName": "Voice Editor",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Blend voices into a character, then test it. Works without internet.",
   "author": "Gaylan",
   "private": true,
@@ -12,7 +12,8 @@
     "dist": "node prepare.js && electron-builder --win nsis --x64 --publish never",
     "smoke": "node test/smoke.js",
     "test-files": "node test/files.js",
-    "test-natural": "node test/natural.js"
+    "test-natural": "node test/natural.js",
+    "test-clone": "node test/clone.js"
   },
   "dependencies": {
     "onnxruntime-node": "1.31.1"

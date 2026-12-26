@@ -42,18 +42,22 @@ function pieces(file) {
 
 const longs = (a, dims) => new ort.Tensor('int64', BigInt64Array.from(a, BigInt), dims || [1, a.length]);
 
-async function load(dir, threads) {
+function load(dir, threads) {
   // disable_prepacking: the parts of the decoder share their numbers on the disk instead of each keeping a copy in memory.
   const at = f => path.join(dir, f), opt = { intraOpNumThreads: threads, graphOptimizationLevel: 'all' };
   const open = (f, more) => ort.InferenceSession.create(at(f), { ...opt, ...more });
   const split = pieces(at('tokenizer.json'));
-  const listen = await open('speech_encoder.onnx'), embed = await open('embed_tokens.onnx'), think = await open('language_model_q4.onnx'), speak = [];
-  for (const f of fs.readdirSync(dir).filter(f => /^decoder-\d+\.onnx$/.test(f)).sort()) speak.push(await open(f, { extra: { session: { disable_prepacking: '1' } } })); // see split.py
+  let listen, embed, think, speak, ready; // the ear opens on its own, which is quick; the rest when something is to be said
+  const ear = () => listen ||= open('speech_encoder.onnx');
+  const openAll = async () => {
+    await ear(); embed = await open('embed_tokens.onnx'); think = await open('language_model_q4.onnx'); speak = [];
+    for (const f of fs.readdirSync(dir).filter(f => /^decoder-\d+\.onnx$/.test(f)).sort()) speak.push(await open(f, { extra: { session: { disable_prepacking: '1' } } })); // see split.py
+  };
   const voices = new Map(); // what was heard in each voice sample
 
   async function hear(key, sample) {
     if (!voices.has(key)) {
-      const r = await listen.run({ audio_values: new ort.Tensor('float32', sample, [1, sample.length]) });
+      const r = await (await ear()).run({ audio_values: new ort.Tensor('float32', sample, [1, sample.length]) });
       if (voices.size > 20) voices.delete(voices.keys().next().value);
       voices.set(key, r);
     }
@@ -62,6 +66,7 @@ async function load(dir, threads) {
 
   // progress(part): 0 to 1, a guess. stopped(): true to give up.
   async function say({ text, key, sample, feeling = .5, take = 0 }, progress = () => {}, stopped = () => false) {
+    await (ready ||= openAll());
     const heard = await hear(key, sample);
     const words = split(tidy(text)), n = words.length;
     const ids = [FEELING, 255, ...words, 0, START, START];
@@ -112,6 +117,15 @@ async function load(dir, threads) {
     }
     return Float32Array.from(have.waveform.data);
   }
-  return { say };
+  // What the ear makes of a voice: 192 numbers, close together for voices that sound alike.
+  const who = async sample => Float32Array.from((await (await ear()).run({ audio_values: new ort.Tensor('float32', sample, [1, sample.length]) })).speaker_embeddings.data);
+  // The Quick voice, for finding a blend: here it is several times faster than in the page.
+  let kokoro;
+  async function sing({ ids, style, speed }) {
+    kokoro ||= ort.InferenceSession.create(fs.readFileSync(path.join(__dirname, '../app/engine/model/onnx/model_quantized.onnx')), opt); // read here, because ONNX Runtime can't look inside the program's archive
+    const r = await (await kokoro).run({ input_ids: longs(ids), style: new ort.Tensor('float32', style, [1, 256]), speed: new ort.Tensor('float32', [speed], [1]) });
+    return Float32Array.from(r.waveform.data);
+  }
+  return { say, who, sing };
 }
 module.exports = { load, tidy, pieces, RATE };
