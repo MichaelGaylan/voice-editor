@@ -1,7 +1,7 @@
 {
   "name": "voice-editor",
   "productName": "Voice Editor",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Blend voices into a character, then test it. Works without internet.",
   "author": "Gaylan",
   "private": true,
@@ -11,7 +11,11 @@
     "start": "electron .",
     "dist": "node prepare.js && electron-builder --win nsis --x64 --publish never",
     "smoke": "node test/smoke.js",
-    "test-files": "node test/files.js"
+    "test-files": "node test/files.js",
+    "test-natural": "node test/natural.js"
+  },
+  "dependencies": {
+    "onnxruntime-node": "1.31.1"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.2",
@@ -22,11 +26,35 @@
   },
   "build": {
     "appId": "io.github.michaelgaylan.voice-editor",
-    "files": ["main.js", "files.js", "preload.js", "app/**/*"],
-    "electronLanguages": ["en-US"],
-    "directories": { "output": "dist" },
-    "fileAssociations": [{ "ext": "voices", "name": "VoiceEditor.Project", "description": "Voice project", "icon": "build/project.ico" }],
-    "win": { "icon": "build/icon.png" },
+    "files": [
+      "main.js",
+      "files.js",
+      "preload.js",
+      "natural/*.js",
+      "natural/*.json",
+      "natural/*.onnx",
+      "natural/CHATTERBOX-LICENSE",
+      "app/**/*",
+      "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}",
+      "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "fileAssociations": [
+      {
+        "ext": "voices",
+        "name": "VoiceEditor.Project",
+        "description": "Voice project",
+        "icon": "build/project.ico"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.png"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,

@@ -8,7 +8,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 70
     defaults: { run: { working-directory: desktop, shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -43,6 +43,8 @@ jobs:
         run: node test/smoke.js "$EXE"
       - name: Double-click a voice project and save it
         run: node test/installed.js "$EXE" ${{ steps.before.outputs.mode }}
+      - name: Get the natural voices and use them
+        run: node test/natural.js "$EXE"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-results, path: desktop/dist-test }
@@ -51,4 +53,4 @@ jobs:
         run: |
           v=v$(node -p "require('./package.json').version")
           gh release view "$v" >/dev/null 2>&1 || gh release create "$v" --draft --title "Voice Editor ${v#v}" --notes "Windows installer." --target "$GITHUB_SHA"
-          gh release upload "$v" dist/Voice-Editor-Setup-*.exe dist-test/*.png dist-test/voice.wav --clobber
+          gh release upload "$v" dist/Voice-Editor-Setup-*.exe dist-test/*.png dist-test/*.wav --clobber

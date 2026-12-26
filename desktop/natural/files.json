@@ -1,0 +1,13 @@
+{
+  "from": "https://huggingface.co/onnx-community/chatterbox-ONNX/resolve/3cab09af388d3f02bba43443fce88c1f4525ac43/",
+  "files": [
+    ["tokenizer.json", 28543, "ecddf6aaae85e271610a2743409f7e447886957d0b0836687c1eaec5ccac2891"],
+    ["onnx/speech_encoder.onnx", 1184608, "8f1c8a0f89b77bf9cd5dd8f2e034eb2c79dc00fe70d41196b28c257643b00ccb"],
+    ["onnx/embed_tokens.onnx", 13286, "160722ec14789f616abdb1e31916cbbf9223c03fde0ab546d64ca74fb72e430b"],
+    ["onnx/language_model_q4.onnx", 227911, "7f8cdca83b2493536cbf3acf421199808a3d68736f55f4eabd20ef8a99da4313"],
+    ["onnx/embed_tokens.onnx_data", 61640704, "898c563c3a5ca1b9ea10ce89b0cdcf252b0bb5ab460dfc4eadea003b56e5d2ee"],
+    ["onnx/language_model_q4.onnx_data", 353621248, "5203d1e83c159316f9923c5c83759f6a34f87be1322ce4ad0facd9fc4aef4790"],
+    ["onnx/conditional_decoder.onnx_data", 533970816, "51d58345a272747665ec9d5bb61e01835258a940e321a288582ac4c18cf01b5a"],
+    ["onnx/speech_encoder.onnx_data", 591274880, "04431dcef6325c54b02de2219845888b464bcd1f1ac2f8839c2fecd1ed2ef294"]
+  ]
+}
