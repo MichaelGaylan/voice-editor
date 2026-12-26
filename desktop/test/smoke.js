@@ -1,25 +1,8 @@
 // Opens the program (the installed .exe if a path is given), makes a voice, and checks the sound and the saved characters.
-const { chromium } = require('playwright-core');
-const { spawn } = require('child_process');
+const { start: open, wait } = require('./window');
 const fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
-const exe = process.argv[2] || require('electron'), out = path.join(__dirname, '../dist-test'), PORT = 9377;
-const data = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-editor-'));
-const wait = ms => new Promise(r => setTimeout(r, ms));
-
-// Starts the program the way Windows would and looks at its window from outside.
-async function start() {
-  const args = ['--user-data-dir=' + data, '--remote-debugging-port=' + PORT, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])];
-  if (!process.argv[2]) args.unshift(path.join(__dirname, '..'));
-  const proc = spawn(exe, args, { stdio: 'inherit' }), ended = new Promise(r => proc.once('exit', r));
-  for (let i = 0; i < 60; i++) {
-    const browser = await chromium.connectOverCDP('http://127.0.0.1:' + PORT).catch(() => null);
-    const page = browser?.contexts()[0]?.pages().find(p => p.url().startsWith('app://'));
-    if (page) return { page, close: async () => { await page.evaluate(() => window.close()).catch(() => {}); await Promise.race([ended, wait(20000).then(() => { proc.kill(); throw new Error('it did not close'); })]); } };
-    await browser?.close(); await wait(1000);
-  }
-  proc.kill(); throw new Error('the window did not open');
-}
-
+const out = path.join(__dirname, '../dist-test');
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-editor-')), start = () => open(process.argv[2], ['--user-data-dir=' + data]);
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   let app = await start(), page = app.page;

@@ -10,10 +10,21 @@ Build character voices by blending free, open-source [Kokoro](https://huggingfac
 ## The Windows program
 `desktop/` turns this same page into an installed Windows program (Electron). It carries the voice engine and all voices, so it works with no internet.
 
-- Every push that touches the app builds the installer on GitHub (`.github/workflows/desktop.yml`), installs it, makes a voice with it, and puts it on a draft release.
+- Every push that touches the app builds the installer on GitHub (`.github/workflows/desktop.yml`), installs it over the version before, makes a voice with it, double-clicks a voice project, and puts it on a draft release.
 - To run it from source: `cd desktop`, `npm ci`, `npm run prepare-files`, `npm start`.
-- To bring characters over from the web version: press **Save my voices to a file** there, then **Add voices from a file** in the program.
+- To bring characters over from the web version: press **Save my voices to a file** there, then **Open** in the program.
 - The installer isn't code-signed, so Windows shows a blue "Windows protected your PC" box the first time: **More info**, then **Run anyway**.
+
+### Voice projects
+Each piece of work is one **.voices** file with all of its characters, their voices, My voices and How to say names.
+
+- Double-click the file and Voice Editor opens with it. Without a double-click, the program opens the project from last time.
+- **Save** (Ctrl+S) writes back to the same file. **Save as** (Ctrl+Shift+S) makes another one, **Open** (Ctrl+O) and **New** (Ctrl+N) ask first when there are changes that aren't saved.
+- The first Save suggests `My Work\Voices` on the first drive that has a `My Work` folder, or else `Documents\My voices`.
+- Characters from version 1.2.0 and before are still there after the update. Press **Save** once to put them in a file. An older `my-voices.json` opens with **Open**; the first Save makes a .voices file and leaves the old one alone.
+- If the computer stops before you saved, the changes are back at the next start.
+- **Save my voices to a file** still makes the `my-voices.json` that the video editor takes.
+- For developers: a .voices file is the same JSON as `my-voices.json`, plus `use` (the saved voice a character uses) and `open` (who was on screen). `desktop/files.js` reads and writes the files; the page never sees where they are. `npm run test-files` tests all of this.
 
 ## How blending works
 Each Kokoro voice is a table of style numbers. A blend such as Heart 60% + Puck 40% is the weighted average of those tables, so the model speaks one new voice. The first voice sets the accent (American or British).

@@ -7,6 +7,8 @@
 ## 🟡 Hold
 
 ## 🟣 Done
+### 1.3.0 · build 2026.12.26-1
+- [x] VOX-005 · One file per voice project: a .voices file opens in Voice Editor with a double-click, Save writes back to the same file, older voice files still open, one setup · Infra · L · added 2026-12-25
 ### 1.2.0 · build 2026.12.24-3
 - [x] VOX-004 · Install on Windows like other programs, works without internet · Infra · L
 ### 1.1.0 · build 2026.12.24-2

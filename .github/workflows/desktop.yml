@@ -16,6 +16,20 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm run dist
+      - run: npm run test-files
+      - name: Install the version before this one, and make a character in it
+        id: before
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          v=v$(node -p "require('./package.json').version")
+          old=$(gh api "repos/$GITHUB_REPOSITORY/releases" -q "[.[]|select(.tag_name!=\"$v\")][0].id // empty")
+          [ -n "$old" ] || { echo "there is no version before this one"; exit 0; }
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$old" -q '[.assets[]|select(.name|endswith(".exe"))][0].id // empty')
+          [ -n "$asset" ] || exit 0
+          mkdir -p before && gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > before/setup.exe
+          powershell -NoProfile -Command "Start-Process before/setup.exe -ArgumentList '/S' -Wait"
+          node test/installed.js "$LOCALAPPDATA/Programs/Voice Editor/Voice Editor.exe" before
+          echo "mode=kept" >> "$GITHUB_OUTPUT"
       - name: Install it like a person would
         shell: pwsh
         run: |
@@ -27,6 +41,8 @@ jobs:
           "EXE=$exe" >> $env:GITHUB_ENV
       - name: Open it and make a voice
         run: node test/smoke.js "$EXE"
+      - name: Double-click a voice project and save it
+        run: node test/installed.js "$EXE" ${{ steps.before.outputs.mode }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-results, path: desktop/dist-test }

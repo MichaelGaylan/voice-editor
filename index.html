@@ -65,6 +65,10 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
 @keyframes b{from{height:4px}to{height:24px}}
 .prog{height:8px;border-radius:99px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
 .prog div{height:100%;width:0;background:var(--sage)}
+.proj{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px max(3vw,16px);border-bottom:1px solid var(--line);background:var(--panel)}
+.proj div{flex:1 1 200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj small{color:var(--mute);font-size:14px;margin-left:8px}
+.proj.un small{color:var(--warn)}
 .sep{border:0;border-top:1px solid var(--line);margin:0}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.show{opacity:1}
@@ -78,6 +82,10 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
   <span class="sp"></span>
   <span class="eng" id="eng"><i></i><span id="engtxt">Kokoro voice engine · loads on first play</span></span>
 </header>
+<nav class="proj" id="proj" aria-label="Voice project" hidden>
+  <div><b id="pname"></b><small id="pstate" role="status"></small></div>
+  <button id="pnew">New</button><button id="popen">Open</button><button class="go" id="psave" title="Ctrl+S">Save</button><button id="psaveas">Save as</button>
+</nav>
 
 <div class="wrap">
   <section class="pane" aria-label="Characters">
@@ -86,7 +94,7 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
     <div class="list" id="list"></div>
     <div class="btns">
       <button id="add">Add a character</button>
-      <label class="fbtn" for="file">Add voices from a file</label><input type="file" id="file" accept=".json,application/json,text/plain" hidden>
+      <label class="fbtn" for="file">Add voices from a file</label><input type="file" id="file" accept=".voices,.json,application/json,text/plain" hidden>
       <button id="tofile">Save my voices to a file</button>
       <button id="bk">Back up voices</button>
       <button id="rs">Restore backup</button>
@@ -113,6 +121,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='voiceeditor.kokoro.v1',BKEY='voiceeditor.kokoro.backup.v1';
 const DESKTOP=location.protocol==='app:'; // the installed program carries the voice engine with it
+const desk=window.desk; // the program's own files: one .voices file for each voice project
 const HERE=DESKTOP?'on this computer':'in this browser';
 const MODEL='onnx-community/Kokoro-82M-v1.0-ONNX';
 /* English Kokoro voices shipped in ./voices (a = American, b = British) */
@@ -139,7 +148,7 @@ function bump(a){a.forEach(x=>{const n=+String(x.id).slice(1);if(n>=uid)uid=n+1}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.chars)&&d.chars.length)return d}catch(e){}return sample()}
 function ready(d){d.chars.forEach(fix);d.saved=(Array.isArray(d.saved)?d.saved:[]).map(p=>{const f=fix(Object.assign({},p));return Object.assign({id:p.id||'v'+(uid++),name:String(p.name||'Voice')},pick(f))});
  d.names=d.names||'';d.changed=d.changed||{};bump([...d.chars,...d.saved]);if(!d.chars.find(c=>c.id===d.sel))d.sel=d.chars[0].id;return d}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(desk)projState()}
 function snap(){hist.push(JSON.stringify(S));if(hist.length>60)hist.shift()}
 function change(fn,redraw=true){snap();fn();save();if(redraw)render()}
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2800)}
@@ -171,7 +180,7 @@ function renderEd(){const c=cur(),n=c.blend.length;
  <hr class="sep"><div class="btns"><button id="xundo"${hist.length?'':' disabled'}>Undo</button><button id="xdup">Duplicate character</button><button id="xdel"${S.chars.length>1?'':' disabled'}>Delete character</button></div>`}
 function renderMine(){$('mine').innerHTML=S.saved.length?S.saved.map(p=>`<div class="mv"><div>${esc(p.name)}<small>${esc(blendText(p))} · speed ${(+p.rate).toFixed(2)}</small></div><button data-p="${p.id}" data-a="use">Use</button><button data-p="${p.id}" data-a="del" aria-label="Delete ${esc(p.name)}">✕</button></div>`).join(''):'<p class="note" style="margin:0">Shape a voice, then press "Save this voice" to reuse it on other characters.</p>';
  if(document.activeElement!==$('names'))$('names').value=S.names}
-function bkNote(){let b=null;try{b=JSON.parse(localStorage.getItem(BKEY))}catch(e){}$('rs').disabled=!b;
+function bkNote(){let b=null;try{b=JSON.parse(localStorage.getItem(bkey()))}catch(e){}$('rs').disabled=!b;
  $('bknote').textContent=b?'Last backup: '+new Date(b.at).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' · '+b.data.chars.length+' characters':'No backup '+HERE+' yet.'}
 function render(){renderList();renderEd();renderMine();bkNote()}
 const say=t=>{const e=$('xinfo');if(e)e.textContent=t};
@@ -249,8 +258,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
   case'xundo':if(hist.length){stopAudio();S=ready(JSON.parse(hist.pop()));typing=null;save();render()}break;
   case'xdup':change(()=>{const n=mk(c.name+' copy',pick(c));n.test=c.test;S.chars.splice(S.chars.indexOf(c)+1,0,n);S.sel=n.id;S.changed[n.id]=1});break;
   case'xdel':stopAudio();change(()=>{const i=S.chars.indexOf(c);S.chars.splice(i,1);delete S.changed[c.id];S.sel=(S.chars[i]||S.chars[i-1]).id});toast('Deleted '+c.name+'. Undo brings it back.');break;
-  case'bk':try{localStorage.setItem(BKEY,JSON.stringify({at:Date.now(),data:S}));S.changed={};save();render();toast('Backed up '+S.chars.length+' characters '+HERE)}catch(e){toast('Could not save the backup')}break;
-  case'rs':{let d=null;try{d=JSON.parse(localStorage.getItem(BKEY))}catch(e){}if(!d)return;stopAudio();change(()=>{S=ready(d.data)});toast('Restored the backup. Undo goes back.');break}
+  case'bk':try{localStorage.setItem(bkey(),JSON.stringify({at:Date.now(),data:S}));S.changed={};save();render();toast('Backed up '+S.chars.length+' characters '+HERE)}catch(e){toast('Could not save the backup')}break;
+  case'rs':{let d=null;try{d=JSON.parse(localStorage.getItem(bkey()))}catch(e){}if(!d)return;stopAudio();change(()=>{S=ready(d.data)});toast('Restored the backup. Undo goes back.');break}
+  case'pnew':newProject();break;
+  case'popen':openProject();break;
+  case'psave':saveProject();break;
+  case'psaveas':saveProject(true);break;
   case'tofile':download(new Blob([fileText()],{type:'application/json'}),'my-voices.json');toast('Saved my-voices.json');break;
  }});
 document.addEventListener('input',e=>{const id=e.target.id,c=cur(),once=k=>{if(typing!==k){snap();typing=k;$('xundo')&&($('xundo').disabled=false)}};
@@ -266,7 +279,9 @@ document.addEventListener('change',e=>{const id=e.target.id,c=cur();
  if(id==='xn'&&!c.name.trim()){c.name='Character';save();render()}
  if(/^s-|^bw/.test(id)){typing=null;renderList()}
  if(id==='file'&&e.target.files[0]){e.target.files[0].text().then(fromFile,()=>toast('Could not read that file'));e.target.value=''}});
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/TEXTAREA|INPUT/.test(e.target.tagName)){e.preventDefault();$('xundo')?.click()}});
+document.addEventListener('keydown',e=>{const k=e.key.toLowerCase();
+ if(desk&&e.ctrlKey&&!e.altKey&&'son'.includes(k)&&k){e.preventDefault();if(!e.repeat)k==='s'?saveProject(e.shiftKey):k==='o'?openProject():newProject();return}
+ if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!/TEXTAREA|INPUT/.test(e.target.tagName)){e.preventDefault();$('xundo')?.click()}});
 
 /* ---------- files ---------- */
 const fileText=()=>JSON.stringify({app:'voice editor',engine:'kokoro-82m-v1.0',version:1,chars:S.chars.map(c=>Object.assign({name:c.name,test:c.test},pick(c))),saved:S.saved.map(p=>Object.assign({name:p.name},pick(p))),names:S.names},null,1);
@@ -279,7 +294,50 @@ function fromFile(t){let d;try{d=JSON.parse(t)}catch(e){toast('That file isn\'t 
   if(typeof d.names==='string'&&d.names.trim()&&!S.names.includes(d.names.trim()))S.names=(S.names.trim()+'\n'+d.names.trim()).trim()});
  toast('Added '+n+' voices from the file. Undo reverses it.')}
 
-S=ready(load());render();
+/* ---------- voice projects (the installed program only) ---------- */
+/* A .voices file is the same as "Save my voices to a file" makes, plus which saved voice each character uses and who was open. */
+const PKEY='voiceeditor.project.v1';
+let proj={name:null,base:null},busy=false; // name: of its file, null when there is none. base: the project as it was last opened or saved
+const bkey=()=>BKEY+(proj.name?':'+proj.name.toLowerCase():'');
+function projText(full){const d=JSON.parse(fileText());S.chars.forEach((c,i)=>{const p=S.saved.find(x=>x.id===c.preset);if(p)d.chars[i].use=p.name});if(full)d.open=S.chars.indexOf(cur());return JSON.stringify(d,null,1)}
+const unsaved=()=>projText()!==proj.base;
+function projState(){const un=unsaved();$('proj').className='proj'+(un?' un':'');$('pname').textContent=proj.name||'New voice project';
+ $('pstate').textContent=proj.name?(un?'Changes not saved yet':'Saved'):'Not in a file yet';document.title=(un?'• ':'')+(proj.name?proj.name+' · ':'')+'Voice Editor';
+ try{localStorage.setItem(PKEY,JSON.stringify(proj))}catch(e){}desk.unsaved(un)}
+function readProject(t){let d;try{d=JSON.parse(t)}catch(e){throw new Error('That file isn\'t a voice project')}
+ if(d?.version>1)throw new Error('That file was made by a newer Voice Editor. Update this one first.');
+ const list=a=>(Array.isArray(a)?a:[]).filter(x=>x&&x.name),cs=list(d?.chars),ps=list(d?.saved);if(!cs.length&&!ps.length)throw new Error('No voices found in that file');
+ const saved=ps.map(p=>Object.assign({},p,{id:'v'+(uid++)})),chars=cs.map(c=>mk(c.name,Object.assign(pick(c),{test:c.test,preset:saved.find(p=>p.name===c.use)?.id})));
+ if(!chars.length)chars.push(mk('Character 1'));
+ return ready({chars,saved,names:typeof d.names==='string'?d.names:'',sel:(chars[d.open]||chars[0]).id,changed:{}})}
+function show(s,name,known=true){stopAudio();S=s;hist=[];typing=null;$('q').value='';proj={name,base:null};if(known)proj.base=projText();save();render()}
+/* One thing at a time, and never two questions on top of each other. */
+async function one(f){if(busy)return;busy=true;try{return await f()}catch(e){console.error(e);toast(e.message||'That did not work')}finally{busy=false}}
+async function writeProject(as){const text=projText(true),base=projText(),had=bkey(),r=await desk.save({text,as,name:proj.name||proj.like});if(!r)return false;
+ proj={name:r.name,base};try{const b=localStorage.getItem(had);if(b&&!localStorage.getItem(bkey()))localStorage.setItem(bkey(),b)}catch(e){}
+ projState();bkNote();toast('Saved '+r.name);return true}
+/* Before another project takes this one's place */
+async function mayLeave(){if(!unsaved())return true;const a=await desk.askSave();return a===0?writeProject():a===1}
+async function take(f){if(!f)return;const s=readProject(f.text);show(s,f.project?f.name:null,f.project);await desk.took();
+ if(!f.project){proj.like=f.name;projState()}toast(f.project?'Opened '+f.name:'Opened the older file '+f.name+'. Save puts it in a voice project.')}
+const saveProject=as=>one(()=>writeProject(as));
+const openProject=()=>one(async()=>{if(await mayLeave())await take(await desk.pick())});
+const newProject=()=>one(async()=>{if(!await mayLeave())return;await desk.fresh();show(ready({chars:[mk('Character 1')],saved:[],names:''}),null);$('xn').select()});
+/* A file that was double-clicked */
+const openWaiting=async()=>{while(busy)await new Promise(r=>setTimeout(r,200));return one(async()=>{if(await desk.waiting()){if(await mayLeave())await take(await desk.next());else await desk.skip()}})};
+async function startProjects(){const st=await desk.start();let was=null;try{was=JSON.parse(localStorage.getItem(PKEY))}catch(e){}
+ if(st.file){let s=null;try{s=readProject(st.file.text)}catch(e){toast(e.message)}
+  proj={name:st.file.name,base:was?.base??null};
+  const again=!st.dropped&&was?.name===st.file.name&&unsaved(); /* changes that were still open when the program stopped */
+  if(s&&!again)show(s,st.file.name);await desk.took(again||!s);if(again)toast('Your unsaved changes to '+st.file.name+' are back')}
+ else{proj={name:null,base:st.missing?null:was&&!was.name?was.base:projText()===sampleText()?projText():null};if(was?.like)proj.like=was.like;
+  if(st.missing){proj.like=st.missing;await desk.fresh();toast(st.missing+' was moved or deleted. Its characters are still here: press Save to keep them in a file.')}}
+ $('proj').hidden=false;projState();render();
+ desk.onWaiting(openWaiting);desk.onSaveAndClose(()=>one(async()=>{if(await writeProject())desk.close()}))}
+function sampleText(){const now=S;S=ready(sample());const t=projText();S=now;return t}
+
+S=ready(load());
+if(desk)one(startProjects).then(openWaiting);else render();
 </script>
 </body>
 </html>
