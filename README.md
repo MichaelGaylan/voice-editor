@@ -8,12 +8,25 @@ Build character voices by blending free, open-source [Kokoro](https://huggingfac
 - The Kokoro model (about 90 MB) downloads once from Hugging Face on first play and is cached by the browser.
 
 ## The Windows program
-`desktop/` turns this same page into an installed Windows program (Electron). It carries the voice engine and all voices, so it works with no internet.
+`desktop/` turns this same page into an installed Windows program (Electron). It carries the voice engine and all voices, so it works with no internet. Only the natural voices are fetched once, when asked for.
 
 - Every push that touches the app builds the installer on GitHub (`.github/workflows/desktop.yml`), installs it over the version before, makes a voice with it, double-clicks a voice project, and puts it on a draft release.
 - To run it from source: `cd desktop`, `npm ci`, `npm run prepare-files`, `npm start`.
 - To bring characters over from the web version: press **Save my voices to a file** there, then **Open** in the program.
 - The installer isn't code-signed, so Windows shows a blue "Windows protected your PC" box the first time: **More info**, then **Run anyway**.
+
+### Natural voices
+Each character speaks **Quick** (Kokoro, ready in a moment) or **Natural** ([Chatterbox](https://github.com/resemble-ai/chatterbox), more real but slower). Natural is in the Windows program only.
+
+1. Pick a character and press **Natural** under **How it speaks**.
+2. The first time, press **Get natural voices**: one free download of 1.5 GB. If it stops, press it again and it goes on where it was. After that, natural voices work without internet.
+3. Type the test words and press **Play test**. The first one takes longer, because the voice has to open.
+4. **Feeling** goes from calmer to stronger. **Another take** says the same words another way. **Download WAV** saves the take you heard.
+
+- The natural voice copies the sound of the character's own blend and pitch. Speed, Pauses and Warmth work as before.
+- A short line takes roughly 15 seconds on a 4-core computer. It uses about 3 GB of memory while it works, and gives it back after 10 minutes without use.
+- **Talewright doesn't know the natural voice yet.** From `my-voices.json` it makes the quick voice. For a natural line in a film, use **Download WAV**.
+- For developers: `desktop/natural/` has the engine, `files.json` pins every downloaded file by its SHA-256, and `split.py` says why the decoder is cut into parts. The files are the [ONNX version](https://huggingface.co/onnx-community/chatterbox-ONNX) of Chatterbox (MIT, see `CHATTERBOX-LICENSE`), kept in `%LOCALAPPDATA%\Voice Editor\natural-voice`. This version doesn't add Chatterbox's inaudible "made by AI" watermark. `npm run test-natural` tests all of it.
 
 ### Voice projects
 Each piece of work is one **.voices** file with all of its characters, their voices, My voices and How to say names.
@@ -24,7 +37,7 @@ Each piece of work is one **.voices** file with all of its characters, their voi
 - Characters from version 1.2.0 and before are still there after the update. Press **Save** once to put them in a file. An older `my-voices.json` opens with **Open**; the first Save makes a .voices file and leaves the old one alone.
 - If the computer stops before you saved, the changes are back at the next start.
 - **Save my voices to a file** still makes the `my-voices.json` that the video editor takes.
-- For developers: a .voices file is the same JSON as `my-voices.json`, plus `use` (the saved voice a character uses) and `open` (who was on screen). `desktop/files.js` reads and writes the files; the page never sees where they are. `npm run test-files` tests all of this.
+- For developers: a .voices file is the same JSON as `my-voices.json`, plus `use` (the saved voice a character uses), `natural`, `feeling` and `take` (only for characters with the natural voice) and `open` (who was on screen). `desktop/files.js` reads and writes the files; the page never sees where they are. `npm run test-files` tests all of this.
 
 ## How blending works
 Each Kokoro voice is a table of style numbers. A blend such as Heart 60% + Puck 40% is the weighted average of those tables, so the model speaks one new voice. The first voice sets the accent (American or British).

@@ -1,8 +1,10 @@
 // Voice Editor for the desktop. The page is the same one as the web version; every address it
-// would normally download from is answered from files inside the program, and nothing else is let out.
+// would normally download from is answered from files inside the program, and nothing else is let out. Only the Natural voice
+// goes online, once, when the person asks for it (natural/index.js).
 const { app, BrowserWindow, Menu, protocol, session, shell } = require('electron');
 const fs = require('fs/promises'), path = require('path');
 const { files, fromArgs } = require('./files');
+const { natural } = require('./natural');
 // Loads Node's web code now, in one go. Left to the first request, it now and then failed half-way ("markResourceTiming" of undefined), and the window stayed empty.
 void [globalThis.performance, globalThis.Request, globalThis.Response];
 
@@ -62,6 +64,7 @@ else {
     session.defaultSession.setSpellCheckerEnabled(false); // it would download a dictionary
     session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
     projects = files(() => win, HOME, fromArgs(process.argv, process.cwd()));
+    natural(() => win, HOME);
     open();
   });
   app.on('window-all-closed', () => app.quit());
