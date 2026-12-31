@@ -16,7 +16,8 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-editor-')), start = ()
   console.log('several cores:', await page.evaluate(() => crossOriginIsolated));
   assert.equal(await page.inputValue('#theme'), 'classic', 'the first look is not the Windows one');
   await page.selectOption('#theme', 'midnight');
-  assert.equal(await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches), true, 'the title bar did not go dark');
+  await page.emulateMedia({ colorScheme: null }); // Playwright says "light" to every page unless told not to
+  await page.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches, null, { timeout: 5000 }).catch(() => assert.fail('the title bar did not go dark'));
   await page.screenshot({ path: path.join(out, 'midnight.png') });
   if (process.env.WINDOW_ONLY) { await app.close(); return; }
 
