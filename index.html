@@ -477,7 +477,8 @@ $('tuse').addEventListener('click',()=>{let c=($('tpaste').value.match(/#?\b[0-9
  if(c.length>5)c.splice(4,1); /* Camera Console's fifth is the color behind its cameras */
  myColors({...themes.colors(),...Object.fromEntries(themes.PARTS.slice(0,c.length).map((k,i)=>[k,c[i]]))})});
 $('tpaste').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('tuse').click()}});
-$('tbox').addEventListener('close',()=>{if($('tbox').returnValue==='ok')themes.keep();else themes.apply(before.name,before.custom);themeBox()});
+$('tbox').querySelector('form').addEventListener('submit',e=>{if(e.submitter?.value==='ok')themes.keep()}); /* at once: the close event comes a moment later */
+$('tbox').addEventListener('close',()=>{if($('tbox').returnValue!=='ok')themes.apply(before.name,before.custom);themeBox()});
 themeBox();
 
 /* ---------- files ---------- */
