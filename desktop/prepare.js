@@ -8,7 +8,14 @@ const MODEL = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolv
 const MODEL_FILES = require('./model-files.json');
 
 const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+// The version on the screen must be the version of the setup.
+function sameVersion() {
+  const want = require('./package.json').version, page = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const [, version, build, text] = page.match(/id="ver" data-version="([^"]*)" data-build="([^"]*)">(.*?)<\/span>/) || [];
+  if (version !== want || text !== `Version ${version}<small>build ${build}</small>`) throw new Error(`index.html shows version ${version} (${text}), package.json says ${want}. Make them the same.`);
+}
 async function main() {
+  sameVersion();
   fs.rmSync(site, { recursive: true, force: true });
   for (const f of ['index.html', 'clone.js', 'vendor', 'voices']) fs.cpSync(path.join(root, f), path.join(site, f), { recursive: true });
 

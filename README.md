@@ -7,6 +7,11 @@ Build character voices by blending free, open-source [Kokoro](https://huggingfac
 - `vendor/kokoro.web.js`: kokoro-js 1.2.1 (Apache-2.0), see `vendor/KOKORO-JS-LICENSE`.
 - The Kokoro model (about 90 MB) downloads once from Hugging Face on first play and is cached by the browser.
 
+## Which version you have
+The version and build number are at the top, beside the name **Voice editor**, on the web page and in the Windows program. The program also shows the version in its title bar. Versions before 1.6.0 don't show it.
+
+- For developers: each release changes the version in `index.html` (`id="ver"`, version and build), `desktop/package.json` and `desktop/package-lock.json`. The setup isn't built when `index.html` and `package.json` differ.
+
 ## The Windows program
 `desktop/` turns this same page into an installed Windows program (Electron). It carries the voice engine and all voices, so it works with no internet. Only the natural voices are fetched once, when asked for.
 

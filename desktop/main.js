@@ -42,7 +42,7 @@ function fromWeb(url) {
 let win, projects;
 function open() {
   win = new BrowserWindow({
-    width: 1240, height: 860, minWidth: 420, minHeight: 500, backgroundColor: '#151a17', title: 'Voice Editor', show: false,
+    width: 1240, height: 860, minWidth: 420, minHeight: 500, backgroundColor: '#151a17', title: 'Voice Editor ' + app.getVersion(), show: false,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js'), spellcheck: false }
   });
   win.once('ready-to-show', () => win.show());

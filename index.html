@@ -28,6 +28,8 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
 .top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:18px max(3vw,16px);border-bottom:1px solid var(--line)}
 .top p{margin:0;color:var(--mute);font-size:15px}
 .top .sp{flex:1}
+.ver{font-size:16px;font-weight:600;color:var(--sage2);white-space:nowrap}
+.ver small{font-size:14px;font-weight:400;color:var(--mute);margin-left:8px}
 .eng{font-size:14px;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:6px 12px;display:inline-flex;gap:8px;align-items:center}
 .eng i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
 .eng.ok i{background:var(--sage)}
@@ -86,6 +88,8 @@ input[type=range]{accent-color:var(--sage);width:100%;height:28px}
 <body>
 <header class="top">
   <h1>Voice editor</h1>
+  <!-- desktop/prepare.js stops the build when this isn't the version in desktop/package.json. -->
+  <span class="ver" id="ver" data-version="1.6.0" data-build="2026.12.31-1">Version 1.6.0<small>build 2026.12.31-1</small></span>
   <p>Blend voices into a character, then test it.</p>
   <span class="sp"></span>
   <span class="eng" id="eng"><i></i><span id="engtxt">Kokoro voice engine · loads on first play</span></span>
@@ -436,7 +440,7 @@ const bkey=()=>BKEY+(proj.name?':'+proj.name.toLowerCase():'');
 function projText(full){const d=JSON.parse(fileText());S.chars.forEach((c,i)=>{const p=S.saved.find(x=>x.id===c.preset);if(p)d.chars[i].use=p.name});if(full)d.open=S.chars.indexOf(cur());return JSON.stringify(d,null,1)}
 const unsaved=()=>projText()!==proj.base;
 function projState(){const un=unsaved();$('proj').className='proj'+(un?' un':'');$('pname').textContent=proj.name||'New voice project';
- $('pstate').textContent=proj.name?(un?'Changes not saved yet':'Saved'):'Not in a file yet';document.title=(un?'• ':'')+(proj.name?proj.name+' · ':'')+'Voice Editor';
+ $('pstate').textContent=proj.name?(un?'Changes not saved yet':'Saved'):'Not in a file yet';document.title=(un?'• ':'')+(proj.name?proj.name+' · ':'')+'Voice Editor '+$('ver').dataset.version;
  try{localStorage.setItem(PKEY,JSON.stringify(proj))}catch(e){}desk.unsaved(un)}
 function readProject(t){let d;try{d=JSON.parse(t)}catch(e){throw new Error('That file isn\'t a voice project')}
  if(d?.version>1)throw new Error('That file was made by a newer Voice Editor. Update this one first.');

@@ -9,6 +9,9 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-editor-')), start = ()
   page.on('console', m => console.log('page:', m.text().slice(0, 300)));
   await page.waitForSelector('#xplay');
   await page.waitForTimeout(2000);
+  const version = require('../package.json').version;
+  assert((await page.innerText('#ver')).startsWith('Version ' + version), 'the version is not on the screen');
+  assert((await page.title()).endsWith('Voice Editor ' + version), 'the version is not in the title bar: ' + await page.title());
   await page.screenshot({ path: path.join(out, 'window.png') });
   console.log('several cores:', await page.evaluate(() => crossOriginIsolated), '| Inter font:', await page.evaluate(() => document.fonts.load('16px Inter').then(f => f.length > 0)));
   if (process.env.WINDOW_ONLY) { await app.close(); return; }

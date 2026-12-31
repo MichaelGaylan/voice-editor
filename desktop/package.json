@@ -1,7 +1,7 @@
 {
   "name": "voice-editor",
   "productName": "Voice Editor",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Blend voices into a character, then test it. Works without internet.",
   "author": "Gaylan",
   "private": true,
