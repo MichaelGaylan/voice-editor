@@ -17,13 +17,12 @@ function sameVersion() {
 async function main() {
   sameVersion();
   fs.rmSync(site, { recursive: true, force: true });
-  for (const f of ['index.html', 'clone.js', 'vendor', 'voices']) fs.cpSync(path.join(root, f), path.join(site, f), { recursive: true });
+  for (const f of ['index.html', 'themes.js', 'clone.js', 'vendor', 'voices']) fs.cpSync(path.join(root, f), path.join(site, f), { recursive: true });
 
   const mods = path.join(here, 'node_modules');
   fs.mkdirSync(engine, { recursive: true });
   for (const f of ['ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm'])
     fs.copyFileSync(path.join(mods, '@huggingface/transformers/dist', f), path.join(engine, f));
-  fs.copyFileSync(path.join(mods, '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'), path.join(engine, 'inter.woff2'));
 
   for (const [name, want] of Object.entries(MODEL_FILES)) {
     const to = path.join(engine, 'model', name);

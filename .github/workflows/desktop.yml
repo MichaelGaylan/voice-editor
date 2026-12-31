@@ -1,7 +1,7 @@
 name: Windows installer
 on:
   push:
-    paths: ['desktop/**', 'index.html', 'clone.js', 'vendor/**', 'voices/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'index.html', 'themes.js', 'clone.js', 'vendor/**', 'voices/**', '.github/workflows/desktop.yml']
   workflow_dispatch:
 permissions:
   contents: write   # to put the finished installer on a draft release
