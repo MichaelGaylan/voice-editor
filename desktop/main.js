@@ -1,7 +1,7 @@
 // Voice Editor for the desktop. The page is the same one as the web version; every address it
 // would normally download from is answered from files inside the program, and nothing else is let out. Only the Natural voice
 // goes online, once, when the person asks for it (natural/index.js).
-const { app, BrowserWindow, Menu, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, protocol, session, shell } = require('electron');
 const fs = require('fs/promises'), path = require('path');
 const { files, fromArgs } = require('./files');
 const { natural } = require('./natural');
@@ -10,8 +10,7 @@ void [globalThis.performance, globalThis.Request, globalThis.Response];
 
 const SITE = path.join(__dirname, 'app/site'), ENGINE = path.join(__dirname, 'app/engine');
 const HOME = 'app://voice-editor/index.html';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.woff2': 'font/woff2' };
-const FONT_CSS = "@font-face{font-family:Inter;font-weight:100 900;src:url(https://fonts.gstatic.com/inter.woff2) format('woff2')}";
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' };
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
@@ -34,15 +33,13 @@ function fromWeb(url) {
   const p = decodeURIComponent(url.pathname);
   if (url.host === 'huggingface.co') { const m = p.match(/^\/onnx-community\/Kokoro-82M-v1\.0-ONNX\/resolve\/main\/(.+)$/); if (m) return serve(path.join(ENGINE, 'model'), m[1]); }
   if (url.host === 'cdn.jsdelivr.net') { const m = p.match(/\/(ort-wasm[\w.-]+)$/); if (m) return serve(ENGINE, m[1]); }
-  if (url.host === 'fonts.googleapis.com') return new Response(FONT_CSS, { headers: headers('text/css') });
-  if (url.host === 'fonts.gstatic.com') return serve(ENGINE, path.basename(p));
   return new Response('Not found', { status: 404, headers: headers('text/plain') });
 }
 
 let win, projects;
 function open() {
   win = new BrowserWindow({
-    width: 1240, height: 860, minWidth: 420, minHeight: 500, backgroundColor: '#151a17', title: 'Voice Editor', show: false,
+    width: 1240, height: 860, minWidth: 420, minHeight: 500, backgroundColor: '#f0f0f0', title: 'Voice Editor ' + app.getVersion(), show: false,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, preload: path.join(__dirname, 'preload.js'), spellcheck: false }
   });
   win.once('ready-to-show', () => win.show());
@@ -65,6 +62,9 @@ else {
     session.defaultSession.setPermissionRequestHandler((_w, _p, done) => done(false));
     projects = files(() => win, HOME, fromArgs(process.argv, process.cwd()));
     natural(() => win, HOME);
+    nativeTheme.themeSource = 'light';
+    // Windows' own title bar and boxes go light or dark with the theme on the page
+    ipcMain.on('look', (e, dark) => { if (e.senderFrame?.url.startsWith(HOME)) nativeTheme.themeSource = dark === true ? 'dark' : 'light'; });
     open();
   });
   app.on('window-all-closed', () => app.quit());

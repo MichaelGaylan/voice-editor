@@ -7,6 +7,10 @@
 ## 🟡 Hold
 
 ## 🟣 Done
+### 1.7.0 · build 2026.12.31-2
+- [x] VOX-009 · Normal Windows look, and the color themes of Camera Console with My own colors · UI · M · added 2026-12-31
+### 1.6.0 · build 2026.12.31-1
+- [x] VOX-008 · Show the version: beside the name at the top, and in the program's title bar · UI · S · added 2026-12-31
 ### 1.5.0 · build 2026.12.26-3
 - [x] VOX-007 · Clone a voice: drop a recording, the natural voice copies it and the nearest voice blend is found for the quick voice · UI · L · added 2026-12-26
 ### 1.4.0 · build 2026.12.26-2

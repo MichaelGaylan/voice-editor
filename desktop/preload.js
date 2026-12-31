@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('desk', {
     ...Object.fromEntries(['state', 'get', 'cancel', 'say', 'stop'].map(n => [n, ask(n, 'natural')])),
     onNews: f => ipcRenderer.on('natural:news', (_e, o) => f(o))
   },
+  look: dark => ipcRenderer.send('look', dark),
   onWaiting: f => ipcRenderer.on('voices:waiting', () => f()),
   onSaveAndClose: f => ipcRenderer.on('voices:save-and-close', () => f())
 });

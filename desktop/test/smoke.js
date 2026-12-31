@@ -9,8 +9,16 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-editor-')), start = ()
   page.on('console', m => console.log('page:', m.text().slice(0, 300)));
   await page.waitForSelector('#xplay');
   await page.waitForTimeout(2000);
+  const version = require('../package.json').version;
+  assert((await page.innerText('#ver')).startsWith('Version ' + version), 'the version is not on the screen');
+  assert((await page.title()).endsWith('Voice Editor ' + version), 'the version is not in the title bar: ' + await page.title());
   await page.screenshot({ path: path.join(out, 'window.png') });
-  console.log('several cores:', await page.evaluate(() => crossOriginIsolated), '| Inter font:', await page.evaluate(() => document.fonts.load('16px Inter').then(f => f.length > 0)));
+  console.log('several cores:', await page.evaluate(() => crossOriginIsolated));
+  assert.equal(await page.inputValue('#theme'), 'classic', 'the first look is not the Windows one');
+  await page.selectOption('#theme', 'midnight');
+  await page.emulateMedia({ colorScheme: null }); // Playwright says "light" to every page unless told not to
+  await page.waitForFunction(() => matchMedia('(prefers-color-scheme: dark)').matches, null, { timeout: 5000 }).catch(() => assert.fail('the title bar did not go dark'));
+  await page.screenshot({ path: path.join(out, 'midnight.png') });
   if (process.env.WINDOW_ONLY) { await app.close(); return; }
 
   const wav = path.join(out, 'voice.wav');
@@ -34,5 +42,6 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'voice-editor-')), start = ()
   await page.fill('#xn', 'Kept After Closing'); await page.waitForTimeout(500); await app.close();
   app = await start(); page = app.page; await page.waitForSelector('#xplay');
   assert((await page.innerText('#list')).includes('Kept After Closing'), 'characters are not kept');
-  console.log('characters are kept after closing'); await app.close();
+  assert.equal(await page.inputValue('#theme'), 'midnight', 'the theme is not kept');
+  console.log('characters and the theme are kept after closing'); await app.close();
 })().then(() => process.exit(0), e => { console.error(e); process.exit(1); });
